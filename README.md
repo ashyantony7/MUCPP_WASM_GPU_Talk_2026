@@ -43,6 +43,4 @@ The slides, theme and figures are under the [MIT licence](LICENSE).
 
 Not covered by it:
 
-- `demos/shapes/awv.js` and `awv.wasm`: a compiled build of my renderer, included only to run the demo. All rights reserved.
-- `media/muc-2025-talk.jpg`: a frame from the MUC++ recording of my 2025 talk.
 - `vendor/`: reveal.js (MIT), highlight.js (BSD 3-Clause) and the fonts Fraunces, IBM Plex Sans and JetBrains Mono (SIL Open Font License). Their licences are in the same folders.
