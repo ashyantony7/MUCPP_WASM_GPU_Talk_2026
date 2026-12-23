@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>A million shapes</title>
+  <style>
+    :root {
+      --bg: #14141a;
+      --hud-bg: rgba(18, 18, 26, 0.84);
+      --hud-border: rgba(255, 255, 255, 0.14);
+      --text: #eef0f6;
+      --muted: #9aa0b4;
+      --accent: #5da9ff;
+      --accent-bg: rgba(93, 169, 255, 0.2);
+      --idle: #5eead4;
+      --active: #86efac;
+      --btn-bg: rgba(255, 255, 255, 0.06);
+      --btn-hover: rgba(255, 255, 255, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    #hud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 10;
+      width: 276px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--hud-bg);
+      border: 1px solid var(--hud-border);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      user-select: none;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    #hud.hidden {
+      display: none;
+    }
+
+    .hud-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .hud-title {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .status-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(94, 234, 212, 0.14);
+      color: var(--idle);
+    }
+
+    .status-pill.active {
+      background: rgba(134, 239, 172, 0.16);
+      color: var(--active);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 5px 12px;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+
+    .stats dt {
+      color: var(--muted);
+    }
+
+    .stats dd {
+      margin: 0;
+      text-align: right;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .stats dd.idle-zero {
+      color: var(--idle);
+      font-weight: 600;
+    }
+
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+      margin-bottom: 9px;
+    }
+
+    .presets button {
+      appearance: none;
+      border: 1px solid var(--hud-border);
+      border-radius: 6px;
+      background: var(--btn-bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 0;
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease;
+    }
+
+    .presets button:hover {
+      background: var(--btn-hover);
+    }
+
+    .presets button.selected {
+      background: var(--accent-bg);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .hud-hint {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      letter-spacing: 0.01em;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+
+  <aside id="hud" aria-label="Renderer statistics and controls">
+    <div class="hud-header">
+      <span class="hud-title">C++ → WASM · WebGL2 SDF</span>
+      <span id="status-pill" class="status-pill">IDLE</span>
+    </div>
+
+    <dl class="stats">
+      <dt>Shapes</dt>
+      <dd id="stat-shapes">—</dd>
+      <dt>GPU buffer</dt>
+      <dd id="stat-buffer">—</dd>
+      <dt>Draw / frame</dt>
+      <dd id="stat-draw-frame">—</dd>
+      <dt>Draw / sec</dt>
+      <dd id="stat-draw-sec">—</dd>
+      <dt>Frame rate</dt>
+      <dd id="stat-fps">—</dd>
+      <dt>Zoom</dt>
+      <dd id="stat-zoom">—</dd>
+    </dl>
+
+    <div class="presets">
+      <button type="button" data-count="10000">10k</button>
+      <button type="button" data-count="100000">100k</button>
+      <button type="button" data-count="500000">500k</button>
+      <button type="button" data-count="1000000">1M</button>
+      <button type="button" id="btn-reset">Reset</button>
+    </div>
+
+    <div class="hud-hint">Drag: move/pan · Shift/RMB: pan · H: HUD</div>
+  </aside>
+
+  <script type="module">
+    import createModule from './awv.js';
+
+    const BYTES_PER_SHAPE = 48;
+    const IDLE_THRESHOLD_MS = 250;
+    const WINDOW_MS = 500;
+    const UI_UPDATE_INTERVAL_MS = 80;
+
+    const hudEl = document.getElementById('hud');
+    const statusPillEl = document.getElementById('status-pill');
+    const shapesEl = document.getElementById('stat-shapes');
+    const bufferEl = document.getElementById('stat-buffer');
+    const drawFrameEl = document.getElementById('stat-draw-frame');
+    const drawSecEl = document.getElementById('stat-draw-sec');
+    const fpsEl = document.getElementById('stat-fps');
+    const zoomEl = document.getElementById('stat-zoom');
+    const presetButtons = Array.from(document.querySelectorAll('.presets button[data-count]'));
+    const resetButton = document.getElementById('btn-reset');
+
+    let awv = null;
+    // ?hud=0 starts with the HUD hidden (press H to show it).
+    let hudVisible = new URLSearchParams(location.search).get('hud') !== '0';
+    hudEl.classList.toggle('hidden', !hudVisible);
+    let hudRafId = 0;
+
+    let prevTotalDraws = 0;
+    let lastDrawTime = -Infinity;
+    let emaFrameMs = 0;
+    let lastUiUpdate = 0;
+    let drawSamples = [];
+
+    function formatBytes(bytes) {
+      if (bytes >= 1e6) {
+        return `${(bytes / 1e6).toFixed(1)} MB`;
+      }
+      if (bytes >= 1e3) {
+        return `${(bytes / 1e3).toFixed(0)} KB`;
+      }
+      return `${bytes} B`;
+    }
+
+    function formatZoom(z) {
+      if (z >= 100) {
+        return `${z.toFixed(0)}×`;
+      }
+      if (z >= 10) {
+        return `${z.toFixed(1)}×`;
+      }
+      return `${z.toFixed(2)}×`;
+    }
+
+    function updatePresetHighlight(count) {
+      for (const btn of presetButtons) {
+        btn.classList.toggle('selected', Number(btn.dataset.count) === count);
+      }
+    }
+
+    function renderHud(now, force = false) {
+      if (!awv) {
+        return;
+      }
+
+      const curTotalDraws = awv.totalDrawCalls();
+      const deltaDraws = curTotalDraws - prevTotalDraws;
+      if (deltaDraws > 0) {
+        const dt = now - lastDrawTime;
+        if (dt >= 1 && dt <= 100) {
+          emaFrameMs = emaFrameMs > 0 ? emaFrameMs * 0.8 + dt * 0.2 : dt;
+        } else {
+          emaFrameMs = 0;
+        }
+        lastDrawTime = now;
+        drawSamples.push({ t: now, draws: deltaDraws });
+      }
+      prevTotalDraws = curTotalDraws;
+
+      const cutoff = now - WINDOW_MS;
+      while (drawSamples.length > 0 && drawSamples[0].t < cutoff) {
+        drawSamples.shift();
+      }
+
+      const isIdle = (now - lastDrawTime) > IDLE_THRESHOLD_MS;
+      if (!force && (now - lastUiUpdate) < UI_UPDATE_INTERVAL_MS) {
+        return;
+      }
+      lastUiUpdate = now;
+
+      const count = awv.instanceCount();
+      shapesEl.textContent = count.toLocaleString('en-US');
+      bufferEl.textContent = formatBytes(count * BYTES_PER_SHAPE);
+      zoomEl.textContent = formatZoom(awv.zoom());
+      updatePresetHighlight(count);
+
+      if (isIdle) {
+        statusPillEl.textContent = 'IDLE';
+        statusPillEl.classList.remove('active');
+        drawFrameEl.textContent = '0';
+        drawSecEl.textContent = '0 / s';
+        drawSecEl.classList.add('idle-zero');
+        fpsEl.textContent = 'Idle';
+        emaFrameMs = 0;
+        return;
+      }
+
+      statusPillEl.textContent = 'ACTIVE';
+      statusPillEl.classList.add('active');
+      drawFrameEl.textContent = String(awv.drawCallsLastFrame() || 1);
+      drawSecEl.classList.remove('idle-zero');
+
+      if (drawSamples.length >= 2) {
+        const spanMs = drawSamples[drawSamples.length - 1].t - drawSamples[0].t;
+        let drawsSinceFirst = 0;
+        for (let i = 1; i < drawSamples.length; ++i) {
+          drawsSinceFirst += drawSamples[i].draws;
+        }
+        const drawsPerSec = spanMs > 0 ? Math.round((drawsSinceFirst * 1000) / spanMs) : 0;
+        drawSecEl.textContent = `${drawsPerSec} / s`;
+      } else {
+        drawSecEl.textContent = '1 / s';
+      }
+
+      if (emaFrameMs > 0) {
+        const fps = 1000 / emaFrameMs;
+        fpsEl.textContent = `${fps.toFixed(0)} fps (${emaFrameMs.toFixed(1)} ms)`;
+      } else {
+        fpsEl.textContent = '1 frame';
+      }
+    }
+
+    function hudLoop(now) {
+      if (!hudVisible) {
+        hudRafId = 0;
+        return;
+      }
+      renderHud(now);
+      hudRafId = requestAnimationFrame(hudLoop);
+    }
+
+    function startHudLoop() {
+      if (hudRafId === 0 && awv) {
+        prevTotalDraws = awv.totalDrawCalls();
+        drawSamples = [];
+        emaFrameMs = 0;
+        renderHud(performance.now(), true);
+        hudRafId = requestAnimationFrame(hudLoop);
+      }
+    }
+
+    function stopHudLoop() {
+      if (hudRafId !== 0) {
+        cancelAnimationFrame(hudRafId);
+        hudRafId = 0;
+      }
+    }
+
+    function setHudVisible(visible) {
+      hudVisible = visible;
+      hudEl.classList.toggle('hidden', !visible);
+      if (visible) {
+        startHudLoop();
+      } else {
+        stopHudLoop();
+      }
+    }
+
+    for (const btn of presetButtons) {
+      btn.addEventListener('click', () => {
+        if (!awv) {
+          return;
+        }
+        awv.setInstanceCount(Number(btn.dataset.count));
+        renderHud(performance.now(), true);
+      });
+    }
+
+    // lets the parent deck toggle the HUD while focus stays on the slides.
+    window.toggleHud = () => setHudVisible(!hudVisible);
+
+    resetButton.addEventListener('click', () => {
+      if (!awv) {
+        return;
+      }
+      awv.resetView();
+      renderHud(performance.now(), true);
+    });
+
+    window.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      if (event.key === 'h' || event.key === 'H') {
+        setHudVisible(!hudVisible);
+      }
+    });
+
+    // When embedded in the deck, forward navigation keys to it.
+    window.addEventListener('keydown', (event) => {
+      const deck = window.parent !== window ? window.parent.Reveal : null;
+      if (!deck || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      if (['PageDown', 'ArrowRight', 'ArrowDown', ' '].includes(event.key)) {
+        event.preventDefault();
+        deck.next();
+      } else if (['PageUp', 'ArrowLeft', 'ArrowUp'].includes(event.key)) {
+        event.preventDefault();
+        deck.prev();
+      }
+    });
+
+    const canvasEl = document.getElementById('canvas');
+    canvasEl.addEventListener('contextmenu', (event) => event.preventDefault());
+
+    createModule({
+      canvas: canvasEl,
+      print: (text) => console.log('[WASM]', text),
+      printErr: (text) => console.error('[WASM]', text),
+    }).then((Module) => {
+      awv = Module;
+      window.awv = Module;
+      // start at ?count=N shapes (e.g. 1000000).
+      const startCount = Number(new URLSearchParams(location.search).get('count'));
+      if (startCount > 0) {
+        awv.setInstanceCount(startCount);
+      }
+      if (hudVisible) {
+        startHudLoop();
+      }
+    }).catch((error) => {
+      console.error('Failed to load AWV WASM module:', error);
+    });
+  </script>
+</body>
+</html>

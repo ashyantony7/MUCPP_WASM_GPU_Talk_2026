@@ -1,0 +1,369 @@
+/* "Matte paper" theme for reveal.js
+   Muted, uncoated-magazine look: warm off-white stock, soft ink, fine grain. */
+
+:root {
+    /* Stock */
+    --paper: #fbfaf8; /* page */
+    --paper-deep: #f2f0eb; /* cards, code */
+    --paper-edge: #e8e5df; /* hover / pressed */
+    --rule: #d9d5cd; /* hairlines */
+
+    /* Ink */
+    --ink: #26231f;
+    --ink-soft: #57514a;
+    --ink-mute: #8e867a;
+
+    /* Muted print inks (use one per idea, never all at once) */
+    --clay: #b5654a; /* primary accent */
+    --slate: #56708a;
+    --sage: #7d8f6e;
+    --ochre: #c69a4c;
+    --rose: #c9918f;
+
+    --clay-wash: rgba(181, 101, 74, 0.12);
+    --slate-wash: rgba(86, 112, 138, 0.12);
+    --sage-wash: rgba(125, 143, 110, 0.14);
+    --ochre-wash: rgba(198, 154, 76, 0.16);
+
+    /* Type */
+    --serif: "Fraunces", "Iowan Old Style", Georgia, serif;
+    --sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+
+    --pad-x: 104px;
+    --pad-y: 80px;
+}
+
+/* Paper: base colour + fibre mottling + fine grain + soft vignette */
+html,
+body.reveal-viewport {
+    background: var(--paper);
+}
+
+body.reveal-viewport {
+    background-color: var(--paper);
+    /* large-scale mottling: uneven pulp */
+    background-image:
+        radial-gradient(
+            ellipse at 50% 45%,
+            rgba(255, 255, 252, 0.5) 0%,
+            rgba(255, 255, 252, 0) 60%
+        ),
+        url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='900'><filter id='m'><feTurbulence type='fractalNoise' baseFrequency='0.006' numOctaves='3' seed='7'/><feColorMatrix values='0 0 0 0 0.42  0 0 0 0 0.40  0 0 0 0 0.36  0 0 0 0.05 0'/></filter><rect width='100%' height='100%' filter='url(%23m)'/></svg>");
+    background-size:
+        cover,
+        900px 900px;
+}
+
+/* Fine grain sits ABOVE the slides so ink picks up the tooth of the paper too */
+body.reveal-viewport::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+    opacity: 0.42;
+    mix-blend-mode: multiply;
+    background-image:
+        url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.30  0 0 0 0 0.29  0 0 0 0 0.27  1.3 0 0 0 -0.55'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>"),
+        radial-gradient(
+            ellipse at center,
+            rgba(0, 0, 0, 0) 55%,
+            rgba(70, 65, 55, 0.05) 100%
+        );
+    background-size:
+        220px 220px,
+        cover;
+}
+
+/* Base typography */
+.reveal {
+    font-family: var(--sans);
+    font-size: 30px;
+    font-weight: 400;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "kern", "liga", "onum";
+}
+
+.reveal .slides {
+    text-align: left;
+}
+
+.reveal .slides > section,
+.reveal .slides > section > section {
+    height: 100%;
+    padding: var(--pad-y) var(--pad-x);
+    box-sizing: border-box;
+}
+
+.reveal h1,
+.reveal h2,
+.reveal h3 {
+    font-family: var(--serif);
+    font-weight: 380;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+    margin: 0;
+    text-transform: none;
+    font-variation-settings:
+        "SOFT" 50,
+        "opsz" 144;
+}
+.reveal h1 {
+    font-size: 116px;
+    line-height: 0.98;
+}
+.reveal h2 {
+    font-size: 68px;
+    line-height: 1.04;
+}
+.reveal h3 {
+    font-size: 40px;
+    line-height: 1.15;
+    font-variation-settings:
+        "SOFT" 50,
+        "opsz" 48;
+}
+
+.reveal em {
+    font-style: italic;
+}
+.reveal h1 em,
+.reveal h2 em {
+    color: var(--clay);
+    font-weight: 340;
+}
+
+.reveal p {
+    margin: 0 0 0.7em;
+    line-height: 1.45;
+    color: var(--ink-soft);
+}
+
+.reveal .lede {
+    font-size: 34px;
+    line-height: 1.4;
+    color: var(--ink-soft);
+    max-width: 30ch;
+}
+
+/* small mono "kicker" label above headlines, as in a magazine section head */
+.reveal .kicker {
+    font-family: var(--mono);
+    font-size: 17px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 28px;
+}
+.reveal .kicker .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--clay);
+}
+
+.reveal .rule {
+    height: 1px;
+    background: var(--rule);
+    border: 0;
+    margin: 32px 0;
+}
+
+.reveal .caption {
+    font-family: var(--mono);
+    font-size: 16px;
+    letter-spacing: 0.04em;
+    color: var(--ink-mute);
+    line-height: 1.5;
+}
+
+.reveal code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    color: var(--ink);
+    background: var(--paper-deep);
+    padding: 0.08em 0.32em;
+    border-radius: 4px;
+}
+
+/* Folio: running footer, magazine-style */
+.folio {
+    position: absolute;
+    left: var(--pad-x);
+    right: var(--pad-x);
+    bottom: 40px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 15px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    border-top: 1px solid var(--rule);
+    padding-top: 14px;
+    z-index: 10;
+    transition: opacity 0.4s ease;
+    pointer-events: none;
+}
+.folio .num {
+    color: var(--ink-soft);
+}
+.is-title .folio {
+    opacity: 0;
+}
+
+/* progress bar as a thin ink line */
+.reveal .progress {
+    height: 2px;
+    color: var(--clay);
+    background: transparent;
+}
+
+/* Code */
+.reveal pre {
+    margin: 0;
+    width: 100%;
+    font-size: 23px;
+    line-height: 1.55;
+    box-shadow: none;
+    text-align: left;
+}
+.reveal pre code {
+    display: block;
+    font-family: var(--mono);
+    font-size: 1em;
+    background: var(--paper-deep);
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 28px 32px;
+    max-height: none;
+    overflow: hidden;
+}
+.reveal .code-card {
+    position: relative;
+}
+.reveal .code-card .tab {
+    position: absolute;
+    top: -13px;
+    left: 24px;
+    font-family: var(--mono);
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    background: var(--paper);
+    color: var(--ink-mute);
+    padding: 2px 10px;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    z-index: 2;
+}
+
+/* muted, print-like syntax colours */
+.hljs-keyword,
+.hljs-selector-tag {
+    color: #8e4b37;
+}
+.hljs-type,
+.hljs-built_in {
+    color: #4d6780;
+}
+.hljs-title,
+.hljs-title.class_,
+.hljs-title.function_ {
+    color: #2e465a;
+    font-weight: 500;
+}
+.hljs-number,
+.hljs-literal {
+    color: #9a7130;
+}
+.hljs-string {
+    color: #5e7655;
+}
+.hljs-comment {
+    color: #9c9487;
+    font-style: italic;
+}
+.hljs-meta,
+.hljs-meta .hljs-keyword {
+    color: #8e867a;
+}
+.hljs-params,
+.hljs-variable {
+    color: var(--ink);
+}
+
+/* line-highlight steps: dim, not hide */
+.reveal .hljs-ln-numbers {
+    color: var(--ink-mute);
+    opacity: 0.55;
+    padding-right: 22px !important;
+    text-align: right;
+    user-select: none;
+}
+.reveal .hljs.has-highlights tr:not(.highlight-line) {
+    opacity: 0.28;
+}
+.reveal .hljs.has-highlights tr {
+    transition: opacity 0.35s ease;
+}
+
+/* Reusable layout bits */
+.reveal .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 72px;
+    align-items: start;
+}
+.reveal .grid-5-7 {
+    display: grid;
+    grid-template-columns: 5fr 7fr;
+    gap: 72px;
+    align-items: center;
+}
+
+.reveal .fragment.fade-up {
+    transform: translateY(14px);
+}
+.reveal .fragment.fade-up.visible {
+    transform: none;
+}
+
+/* SVG diagram primitives */
+.diagram text {
+    font-family: var(--mono);
+    fill: var(--ink);
+}
+.diagram .label-serif {
+    font-family: var(--serif);
+    font-style: italic;
+}
+.diagram .box {
+    fill: var(--paper-deep);
+    stroke: var(--ink);
+    stroke-width: 1.4;
+}
+.diagram .box-soft {
+    fill: none;
+    stroke: var(--rule);
+    stroke-width: 1.4;
+    stroke-dasharray: 6 6;
+}
+.diagram .wire {
+    fill: none;
+    stroke: var(--ink-soft);
+    stroke-width: 1.6;
+}
+.diagram .muted {
+    fill: var(--ink-mute);
+}
+.diagram .soft {
+    fill: var(--ink-soft);
+}

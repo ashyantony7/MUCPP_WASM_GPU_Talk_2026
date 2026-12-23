@@ -1,0 +1,936 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>C++ WASM GPU renderer</title>
+
+  <link rel="stylesheet" href="vendor/fonts/fonts.css">
+  <link rel="stylesheet" href="vendor/reveal/reveal.css">
+  <link rel="stylesheet" href="theme/paper.css">
+  <link rel="stylesheet" href="theme/slides.css">
+</head>
+<body>
+<div class="reveal">
+  <div class="slides">
+
+    <!-- 1. Title -->
+    <section data-state="is-title" class="s-title">
+      <div class="crop tl"></div><div class="crop tr"></div>
+      <div class="crop bl"></div><div class="crop br"></div>
+
+      <div class="title-grid">
+        <div>
+          <div class="kicker"><span class="dot"></span>MUC++ &nbsp;·&nbsp; Tue 22 December 2026</div>
+          <h1>Building a C++&thinsp;/&thinsp;WASM <em>GPU renderer</em></h1>
+          <div class="byline">
+            <span class="name">Anthony Benedict</span>
+          </div>
+        </div>
+
+        <svg class="cover-art" viewBox="0 0 460 600" aria-hidden="true">
+          <g class="dots">
+            <pattern id="dotgrid" width="22" height="22" patternUnits="userSpaceOnUse">
+              <circle cx="2" cy="2" r="1.4" fill="#8E867A" opacity=".45"/>
+            </pattern>
+            <rect x="20" y="300" width="250" height="280" fill="url(#dotgrid)"/>
+          </g>
+          <g class="bob b1"><circle cx="300" cy="190" r="128" fill="#B5654A" opacity=".88"/></g>
+          <g class="bob b2"><rect x="70" y="250" width="240" height="240" rx="44" fill="#56708A" opacity=".82"/></g>
+          <g class="bob b3"><path d="M250 560 L410 560 L330 420 Z" fill="#C69A4C" opacity=".9"/></g>
+          <g class="bob b4"><circle cx="110" cy="130" r="58" fill="none" stroke="#7D8F6E" stroke-width="14"/></g>
+          <g class="bob b5"><circle cx="400" cy="380" r="14" fill="#26231F"/></g>
+          <g stroke="#26231F" stroke-width="1.2" opacity=".6">
+            <line x1="420" y1="40" x2="420" y2="80"/><line x1="400" y1="60" x2="440" y2="60"/>
+            <circle cx="420" cy="60" r="10" fill="none"/>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- 2. Why bother? -->
+    <section class="s-feed">
+      <div class="feed-grid">
+        <div class="feed-text">
+          <div class="kicker"><span class="dot"></span>The obvious question</div>
+          <h2>Why <em>bother?</em></h2>
+          <hr class="rule">
+          <p class="lede">AI can build a whole 3D world in a browser in hours. So why build a GPU renderer in&nbsp;C++?</p>
+        </div>
+
+        <figure class="clip">
+          <div class="clip-frame">
+            <a class="clip-link" href="https://x.com/Thanistarr/status/2134136642067972145" target="_blank" rel="noopener">Watch the clip on X</a>
+          </div>
+          <figcaption class="caption">A 3D city game built with an AI model in 12 hours, running in the browser.
+            Post: @Thanistarr on X · game by Shikhar · 19 Dec 2026.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 3. C++ in the browser -->
+    <section class="s-wasm">
+      <div class="kicker"><span class="dot"></span>A 60-second primer</div>
+      <h2>C++ in the browser, <em>in one slide.</em></h2>
+
+      <svg class="diagram flow" viewBox="0 0 1392 480" role="img"
+           aria-label="main.cpp is compiled by em++ into app.wasm and app.js, downloaded by the browser, compiled to native code and run in a sandbox, and drawn through WebGL2 or WebGPU on the GPU.">
+        <defs>
+          <marker id="arr-flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+            <path d="M0 0 L10 5 L0 10 z" fill="#57514A"/>
+          </marker>
+        </defs>
+
+        <g class="fragment" data-fragment-index="0">
+          <text x="0" y="24" font-size="14" letter-spacing="2.4" class="muted">01 · COMPILE</text>
+          <rect class="box f-code" x="0" y="40" width="290" height="170" rx="10"/>
+          <text x="24" y="112" font-size="34" class="label-serif">main.cpp</text>
+          <text x="24" y="150" font-size="15" class="soft">your C++ code</text>
+        </g>
+
+        <g class="fragment" data-fragment-index="1">
+          <text x="328" y="114" text-anchor="middle" font-size="14" class="soft">em++</text>
+          <path class="wire" d="M292 125 L363 125" marker-end="url(#arr-flow)"/>
+          <text x="367" y="24" font-size="14" letter-spacing="2.4" class="muted">02 · SHIP</text>
+          <rect class="box f-bin" x="367" y="40" width="290" height="170" rx="10"/>
+          <text x="391" y="100" font-size="31" class="label-serif">app.wasm</text>
+          <text x="391" y="138" font-size="31" class="label-serif">app.js</text>
+          <text x="391" y="182" font-size="15" class="soft">bytecode + JS loader</text>
+
+          <rect class="cmd" x="0" y="240" width="657" height="54" rx="8"/>
+          <text x="22" y="274" font-size="19"><tspan class="muted">$ </tspan>em++ -O3 main.cpp -o app.js</text>
+          <text x="635" y="274" text-anchor="end" font-size="14" class="muted">clang / LLVM → wasm32</text>
+          <text x="0" y="322" font-size="14" class="soft">Emscripten SDK · emscripten.org · github.com/emscripten-core/emsdk</text>
+        </g>
+
+        <g class="fragment" data-fragment-index="2">
+          <text x="695" y="114" text-anchor="middle" font-size="14" class="soft">HTTP</text>
+          <path class="wire" d="M659 125 L730 125" marker-end="url(#arr-flow)"/>
+          <text x="734" y="24" font-size="14" letter-spacing="2.4" class="muted">03 · RUN</text>
+          <rect class="box f-run" x="734" y="40" width="290" height="170" rx="10"/>
+          <text x="758" y="112" font-size="31" class="label-serif">Browser engine</text>
+          <text x="758" y="150" font-size="15" class="soft">JIT: wasm → x86 / ARM</text>
+          <text x="758" y="174" font-size="15" class="soft">runs in a sandbox</text>
+        </g>
+
+        <g class="fragment" data-fragment-index="3">
+          <text x="1062" y="114" text-anchor="middle" font-size="14" class="soft">via JS</text>
+          <path class="wire" d="M1026 125 L1097 125" marker-end="url(#arr-flow)"/>
+          <text x="1101" y="24" font-size="14" letter-spacing="2.4" class="muted">04 · DRAW</text>
+          <rect class="box f-api" x="1101" y="40" width="291" height="170" rx="10"/>
+          <text x="1125" y="112" font-size="27" class="label-serif">WebGL2 / WebGPU</text>
+          <text x="1125" y="150" font-size="15" class="soft">graphics API → GPU</text>
+        </g>
+
+        <g class="more fragment" data-fragment-index="4">
+          <clipPath id="clip-muc25"><rect x="832" y="241" width="560" height="231" rx="8"/></clipPath>
+          <image href="media/muc-2025-talk.jpg" x="832" y="241" width="560" height="231" preserveAspectRatio="xMidYMid slice" clip-path="url(#clip-muc25)"/>
+          <rect class="photo-edge" x="832" y="241" width="560" height="231" rx="8"/>
+          <image href="media/qr-wasm-2025.svg" x="0" y="352" width="120" height="120"/>
+          <text x="146" y="372" font-size="13" letter-spacing="2.2" class="muted">NEW TO WEBASSEMBLY?</text>
+          <text x="146" y="410" font-size="25" class="label-serif">WebAssembly Quickstart for C++ Developers</text>
+          <text x="146" y="440" font-size="14" class="soft">MUC++ lightning talk · 26 Jun 2025</text>
+          <text x="146" y="464" font-size="14" class="muted">youtube.com/watch?v=mNZC6I-us5U</text>
+        </g>
+      </svg>
+    </section>
+
+    <!-- 4. Same GPU, different CPU -->
+    <section class="s-gpu">
+      <div class="kicker"><span class="dot"></span>The honest part</div>
+      <h2>Same GPU, <em>different CPU.</em></h2>
+
+      <svg class="diagram pipe" viewBox="0 0 1392 540" role="img"
+           aria-label="Two pipelines. AI web demo: JS app logic, JS scene graph, WebGL2 or WebGPU, GPU. This project: C++ app logic, WASM linear memory, WebGL2 or WebGPU, GPU. The graphics API and GPU stages are identical.">
+        <defs>
+          <marker id="arr-pipe" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+            <path d="M0 0 L10 5 L0 10 z" fill="#57514A"/>
+          </marker>
+        </defs>
+
+        <g class="cpu-side">
+          <rect class="band band-cpu" x="176" y="46" width="628" height="424" rx="14"/>
+          <text class="head head-cpu" x="194" y="30" font-size="15" letter-spacing="2.4">CPU · YOUR CODE</text>
+
+          <g class="row-js">
+          <rect class="box f-logic" x="194" y="88" width="272" height="124" rx="10"/>
+          <text x="214" y="140" font-size="29" class="label-serif">JS app logic</text>
+          <text x="214" y="178" font-size="15" class="soft">routing · edits · hit-tests</text>
+          <path class="wire" d="M468 150 L502 150" marker-end="url(#arr-pipe)"/>
+          <rect class="box f-data" x="506" y="88" width="280" height="124" rx="10"/>
+          <text x="526" y="140" font-size="29" class="label-serif">Scene graph</text>
+          <text x="526" y="178" font-size="15" class="soft">JS objects on the GC heap</text>
+          </g>
+
+          <g class="row-cpp">
+          <rect class="plate" x="182" y="294" width="616" height="152" rx="14"/>
+          <rect class="box f-logic" x="194" y="308" width="272" height="124" rx="10"/>
+          <text x="214" y="360" font-size="29" class="label-serif">C++ app logic</text>
+          <text x="214" y="398" font-size="15" class="soft">routing · edits · hit-tests</text>
+          <path class="wire" d="M468 370 L502 370" marker-end="url(#arr-pipe)"/>
+          <rect class="box f-data" x="506" y="308" width="280" height="124" rx="10"/>
+          <text x="526" y="360" font-size="29" class="label-serif">Linear memory</text>
+          <text x="526" y="398" font-size="15" class="soft">flat C++ structs in WASM</text>
+          </g>
+        </g>
+
+        <g class="gpu-side">
+          <rect class="band" x="822" y="46" width="570" height="424" rx="14"/>
+          <text class="head" x="840" y="30" font-size="15" letter-spacing="2.4">BROWSER · GPU</text>
+
+          <path class="wire" d="M788 150 L836 150" marker-end="url(#arr-pipe)"/>
+          <rect class="box f-api" x="840" y="88" width="286" height="124" rx="10"/>
+          <text x="860" y="140" font-size="26" class="label-serif">WebGL2 / WebGPU</text>
+          <text x="860" y="178" font-size="15" class="soft">graphics API</text>
+          <path class="wire" d="M1128 150 L1154 150" marker-end="url(#arr-pipe)"/>
+          <rect class="box f-gpu" x="1158" y="88" width="226" height="124" rx="10"/>
+          <text x="1178" y="140" font-size="29" class="label-serif">GPU</text>
+          <text x="1178" y="178" font-size="15" class="soft">driver · hardware</text>
+
+          <path class="wire" d="M788 370 L836 370" marker-end="url(#arr-pipe)"/>
+          <rect class="box f-api" x="840" y="308" width="286" height="124" rx="10"/>
+          <text x="860" y="360" font-size="26" class="label-serif">WebGL2 / WebGPU</text>
+          <text x="860" y="398" font-size="15" class="soft">graphics API</text>
+          <path class="wire" d="M1128 370 L1154 370" marker-end="url(#arr-pipe)"/>
+          <rect class="box f-gpu" x="1158" y="308" width="226" height="124" rx="10"/>
+          <text x="1178" y="360" font-size="29" class="label-serif">GPU</text>
+          <text x="1178" y="398" font-size="15" class="soft">driver · hardware</text>
+
+          <text x="983" y="276" text-anchor="middle" font-size="46" class="label-serif soft">=</text>
+          <text x="1271" y="276" text-anchor="middle" font-size="46" class="label-serif soft">=</text>
+          <text x="1127" y="268" text-anchor="middle" font-size="14" letter-spacing="2.4" class="muted">IDENTICAL</text>
+        </g>
+
+        <g class="row-js"><text x="0" y="142" font-size="27" class="label-serif">AI web demo</text>
+        <text x="0" y="172" font-size="15" class="muted">JavaScript</text></g>
+        <text x="0" y="362" font-size="27" class="label-serif rl-cpp">This project</text>
+        <text x="0" y="392" font-size="15" class="muted">C++ → WASM</text>
+
+        <g class="hl fragment">
+          <text x="490" y="518" text-anchor="middle" font-size="27" class="label-serif accent">↑ so the difference has to live here</text>
+        </g>
+      </svg>
+    </section>
+
+    <!-- 5. Where CPU performance matters -->
+    <section class="s-cpu">
+      <div class="kicker"><span class="dot"></span>Where it pays off</div>
+      <h2>Where CPU performance <em>matters.</em></h2>
+
+      <div class="cards">
+        <div class="card fragment" data-fragment-index="0">
+          <svg class="fig" viewBox="0 0 300 180" role="img" aria-label="Blocks connected by orthogonal wires on a snap grid, with a cursor hit-testing a wire."><rect class="fig-bg" width="300" height="180" fill="#e8eae3"/><g fill="#57514a" opacity=".16"><circle cx="15" cy="15" r="1"/><circle cx="15" cy="30" r="1"/><circle cx="15" cy="45" r="1"/><circle cx="15" cy="60" r="1"/><circle cx="15" cy="75" r="1"/><circle cx="15" cy="90" r="1"/><circle cx="15" cy="105" r="1"/><circle cx="15" cy="120" r="1"/><circle cx="15" cy="135" r="1"/><circle cx="15" cy="150" r="1"/><circle cx="15" cy="165" r="1"/><circle cx="30" cy="15" r="1"/><circle cx="30" cy="30" r="1"/><circle cx="30" cy="45" r="1"/><circle cx="30" cy="60" r="1"/><circle cx="30" cy="75" r="1"/><circle cx="30" cy="90" r="1"/><circle cx="30" cy="105" r="1"/><circle cx="30" cy="120" r="1"/><circle cx="30" cy="135" r="1"/><circle cx="30" cy="150" r="1"/><circle cx="30" cy="165" r="1"/><circle cx="45" cy="15" r="1"/><circle cx="45" cy="30" r="1"/><circle cx="45" cy="45" r="1"/><circle cx="45" cy="60" r="1"/><circle cx="45" cy="75" r="1"/><circle cx="45" cy="90" r="1"/><circle cx="45" cy="105" r="1"/><circle cx="45" cy="120" r="1"/><circle cx="45" cy="135" r="1"/><circle cx="45" cy="150" r="1"/><circle cx="45" cy="165" r="1"/><circle cx="60" cy="15" r="1"/><circle cx="60" cy="30" r="1"/><circle cx="60" cy="45" r="1"/><circle cx="60" cy="60" r="1"/><circle cx="60" cy="75" r="1"/><circle cx="60" cy="90" r="1"/><circle cx="60" cy="105" r="1"/><circle cx="60" cy="120" r="1"/><circle cx="60" cy="135" r="1"/><circle cx="60" cy="150" r="1"/><circle cx="60" cy="165" r="1"/><circle cx="75" cy="15" r="1"/><circle cx="75" cy="30" r="1"/><circle cx="75" cy="45" r="1"/><circle cx="75" cy="60" r="1"/><circle cx="75" cy="75" r="1"/><circle cx="75" cy="90" r="1"/><circle cx="75" cy="105" r="1"/><circle cx="75" cy="120" r="1"/><circle cx="75" cy="135" r="1"/><circle cx="75" cy="150" r="1"/><circle cx="75" cy="165" r="1"/><circle cx="90" cy="15" r="1"/><circle cx="90" cy="30" r="1"/><circle cx="90" cy="45" r="1"/><circle cx="90" cy="60" r="1"/><circle cx="90" cy="75" r="1"/><circle cx="90" cy="90" r="1"/><circle cx="90" cy="105" r="1"/><circle cx="90" cy="120" r="1"/><circle cx="90" cy="135" r="1"/><circle cx="90" cy="150" r="1"/><circle cx="90" cy="165" r="1"/><circle cx="105" cy="15" r="1"/><circle cx="105" cy="30" r="1"/><circle cx="105" cy="45" r="1"/><circle cx="105" cy="60" r="1"/><circle cx="105" cy="75" r="1"/><circle cx="105" cy="90" r="1"/><circle cx="105" cy="105" r="1"/><circle cx="105" cy="120" r="1"/><circle cx="105" cy="135" r="1"/><circle cx="105" cy="150" r="1"/><circle cx="105" cy="165" r="1"/><circle cx="120" cy="15" r="1"/><circle cx="120" cy="30" r="1"/><circle cx="120" cy="45" r="1"/><circle cx="120" cy="60" r="1"/><circle cx="120" cy="75" r="1"/><circle cx="120" cy="90" r="1"/><circle cx="120" cy="105" r="1"/><circle cx="120" cy="120" r="1"/><circle cx="120" cy="135" r="1"/><circle cx="120" cy="150" r="1"/><circle cx="120" cy="165" r="1"/><circle cx="135" cy="15" r="1"/><circle cx="135" cy="30" r="1"/><circle cx="135" cy="45" r="1"/><circle cx="135" cy="60" r="1"/><circle cx="135" cy="75" r="1"/><circle cx="135" cy="90" r="1"/><circle cx="135" cy="105" r="1"/><circle cx="135" cy="120" r="1"/><circle cx="135" cy="135" r="1"/><circle cx="135" cy="150" r="1"/><circle cx="135" cy="165" r="1"/><circle cx="150" cy="15" r="1"/><circle cx="150" cy="30" r="1"/><circle cx="150" cy="45" r="1"/><circle cx="150" cy="60" r="1"/><circle cx="150" cy="75" r="1"/><circle cx="150" cy="90" r="1"/><circle cx="150" cy="105" r="1"/><circle cx="150" cy="120" r="1"/><circle cx="150" cy="135" r="1"/><circle cx="150" cy="150" r="1"/><circle cx="150" cy="165" r="1"/><circle cx="165" cy="15" r="1"/><circle cx="165" cy="30" r="1"/><circle cx="165" cy="45" r="1"/><circle cx="165" cy="60" r="1"/><circle cx="165" cy="75" r="1"/><circle cx="165" cy="90" r="1"/><circle cx="165" cy="105" r="1"/><circle cx="165" cy="120" r="1"/><circle cx="165" cy="135" r="1"/><circle cx="165" cy="150" r="1"/><circle cx="165" cy="165" r="1"/><circle cx="180" cy="15" r="1"/><circle cx="180" cy="30" r="1"/><circle cx="180" cy="45" r="1"/><circle cx="180" cy="60" r="1"/><circle cx="180" cy="75" r="1"/><circle cx="180" cy="90" r="1"/><circle cx="180" cy="105" r="1"/><circle cx="180" cy="120" r="1"/><circle cx="180" cy="135" r="1"/><circle cx="180" cy="150" r="1"/><circle cx="180" cy="165" r="1"/><circle cx="195" cy="15" r="1"/><circle cx="195" cy="30" r="1"/><circle cx="195" cy="45" r="1"/><circle cx="195" cy="60" r="1"/><circle cx="195" cy="75" r="1"/><circle cx="195" cy="90" r="1"/><circle cx="195" cy="105" r="1"/><circle cx="195" cy="120" r="1"/><circle cx="195" cy="135" r="1"/><circle cx="195" cy="150" r="1"/><circle cx="195" cy="165" r="1"/><circle cx="210" cy="15" r="1"/><circle cx="210" cy="30" r="1"/><circle cx="210" cy="45" r="1"/><circle cx="210" cy="60" r="1"/><circle cx="210" cy="75" r="1"/><circle cx="210" cy="90" r="1"/><circle cx="210" cy="105" r="1"/><circle cx="210" cy="120" r="1"/><circle cx="210" cy="135" r="1"/><circle cx="210" cy="150" r="1"/><circle cx="210" cy="165" r="1"/><circle cx="225" cy="15" r="1"/><circle cx="225" cy="30" r="1"/><circle cx="225" cy="45" r="1"/><circle cx="225" cy="60" r="1"/><circle cx="225" cy="75" r="1"/><circle cx="225" cy="90" r="1"/><circle cx="225" cy="105" r="1"/><circle cx="225" cy="120" r="1"/><circle cx="225" cy="135" r="1"/><circle cx="225" cy="150" r="1"/><circle cx="225" cy="165" r="1"/><circle cx="240" cy="15" r="1"/><circle cx="240" cy="30" r="1"/><circle cx="240" cy="45" r="1"/><circle cx="240" cy="60" r="1"/><circle cx="240" cy="75" r="1"/><circle cx="240" cy="90" r="1"/><circle cx="240" cy="105" r="1"/><circle cx="240" cy="120" r="1"/><circle cx="240" cy="135" r="1"/><circle cx="240" cy="150" r="1"/><circle cx="240" cy="165" r="1"/><circle cx="255" cy="15" r="1"/><circle cx="255" cy="30" r="1"/><circle cx="255" cy="45" r="1"/><circle cx="255" cy="60" r="1"/><circle cx="255" cy="75" r="1"/><circle cx="255" cy="90" r="1"/><circle cx="255" cy="105" r="1"/><circle cx="255" cy="120" r="1"/><circle cx="255" cy="135" r="1"/><circle cx="255" cy="150" r="1"/><circle cx="255" cy="165" r="1"/><circle cx="270" cy="15" r="1"/><circle cx="270" cy="30" r="1"/><circle cx="270" cy="45" r="1"/><circle cx="270" cy="60" r="1"/><circle cx="270" cy="75" r="1"/><circle cx="270" cy="90" r="1"/><circle cx="270" cy="105" r="1"/><circle cx="270" cy="120" r="1"/><circle cx="270" cy="135" r="1"/><circle cx="270" cy="150" r="1"/><circle cx="270" cy="165" r="1"/><circle cx="285" cy="15" r="1"/><circle cx="285" cy="30" r="1"/><circle cx="285" cy="45" r="1"/><circle cx="285" cy="60" r="1"/><circle cx="285" cy="75" r="1"/><circle cx="285" cy="90" r="1"/><circle cx="285" cy="105" r="1"/><circle cx="285" cy="120" r="1"/><circle cx="285" cy="135" r="1"/><circle cx="285" cy="150" r="1"/><circle cx="285" cy="165" r="1"/></g><g class="wires" fill="none" stroke="#56708a" stroke-width="1.6"><path d="M88 44 H148 V40 H206"/><path d="M56 64 V90 H71 V116"/><path d="M241 60 V112"/></g><path d="M106 138 H150 V135 H196" fill="none" stroke="#b5654a" stroke-width="2.2"/><rect x="24" y="24" width="64" height="40" rx="4" fill="#fbfaf8" stroke="#26231f" stroke-width="1.3"/><rect x="206" y="20" width="70" height="40" rx="4" fill="#fbfaf8" stroke="#26231f" stroke-width="1.3"/><rect x="36" y="116" width="70" height="44" rx="4" fill="#fbfaf8" stroke="#26231f" stroke-width="1.3"/><rect x="196" y="112" width="78" height="46" rx="4" fill="#fbfaf8" stroke="#26231f" stroke-width="1.3"/><circle cx="150" cy="136" r="15" fill="none" stroke="#b5654a" stroke-width="1.4" stroke-dasharray="3 3"/><path d="M157 143 l0 19 l5 -5 l4 9 l3.2 -1.5 l-4 -9 l7 0 z" fill="#26231f" stroke="#fbfaf8" stroke-width="1"/></svg>
+          <div class="card-body">
+            <span class="num">01</span>
+            <h3>Scenes at scale</h3>
+            <p>hit-testing · collisions · graph layout · routing</p>
+            <div class="proof"><span class="pdot"></span>Figma · C++ editor → WASM</div>
+          </div>
+        </div>
+        <div class="card fragment" data-fragment-index="1">
+          <svg class="fig" viewBox="0 0 300 180" role="img" aria-label="Particles swirling in a vortex with motion trails."><rect width="300" height="180" fill="#e2e6ea"/><polyline points="223.9,115.3 220.1,118.7 215.7,121.9 210.9,124.9 205.7,127.7 200.2,130.2" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="200.2" cy="130.2" r="3.2" fill="#56708a"/><polyline points="103.2,99 101.7,96 100.9,92.9 100.6,89.8 101,86.7 101.9,83.6" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="101.9" cy="83.6" r="2.6" fill="#7d8f6e"/><polyline points="110,103 107.7,100.3 106,97.5 104.8,94.7 104.2,91.7 104.1,88.8" fill="none" stroke="#c69a4c" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="104.1" cy="88.8" r="1.9" fill="#c69a4c"/><polyline points="246.7,93.8 245.9,97.9 244.6,102 242.8,106 240.5,109.9 237.7,113.7" fill="none" stroke="#b5654a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="237.7" cy="113.7" r="2" fill="#b5654a"/><polyline points="160.4,35 167.5,35.6 174.5,36.5 181.4,37.7 188.1,39.2 194.6,41" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="194.6" cy="41" r="2.1" fill="#56708a"/><polyline points="80.2,75.5 82.8,71.9 85.9,68.5 89.6,65.2 93.7,62.2 98.3,59.3" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="98.3" cy="59.3" r="3.9" fill="#7d8f6e"/><polyline points="88.6,142 82.9,139.6 77.4,137 72.3,134.2 67.4,131.2 63,128" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="63" cy="128" r="3.9" fill="#56708a"/><polyline points="154.7,65.5 159.5,65.9 164.2,66.7 168.8,67.8 173,69.2 177,70.8" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="177" cy="70.8" r="2.4" fill="#7d8f6e"/><polyline points="211,98.7 209.2,102.2 206.8,105.5 203.9,108.7 200.4,111.6 196.4,114.4" fill="none" stroke="#c69a4c" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="196.4" cy="114.4" r="2.5" fill="#c69a4c"/><polyline points="231.3,146 226.1,148.4 220.7,150.6 215.1,152.6 209.4,154.5 203.5,156.2" fill="none" stroke="#b5654a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="203.5" cy="156.2" r="3.1" fill="#b5654a"/><polyline points="99.2,148.8 93,146.9 87,144.8 81.3,142.5 75.8,139.9 70.7,137.2" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="70.7" cy="137.2" r="3" fill="#56708a"/><polyline points="196.3,85.1 197,88.1 197.1,91.1 196.6,94.1 195.5,97.1 193.8,99.9" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="193.8" cy="99.9" r="2.3" fill="#7d8f6e"/><polyline points="64.3,136 59.7,133 55.5,129.9 51.5,126.6 47.9,123.2 44.7,119.7" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="44.7" cy="119.7" r="2.5" fill="#56708a"/><polyline points="60.3,126.6 56.4,123.2 52.9,119.7 49.8,116 47.1,112.2 44.8,108.4" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="44.8" cy="108.4" r="2.5" fill="#7d8f6e"/><polyline points="80.7,29.9 86.3,27.9 92.1,26 98.1,24.3 104.3,22.8 110.5,21.5" fill="none" stroke="#c69a4c" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="110.5" cy="21.5" r="2.3" fill="#c69a4c"/><polyline points="42.5,100.5 41.5,96.4 41,92.3 41,88.3 41.4,84.2 42.3,80.1" fill="none" stroke="#b5654a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="42.3" cy="80.1" r="3.7" fill="#b5654a"/><polyline points="155.3,159.5 148.5,159.5 141.7,159.4 134.9,159 128.2,158.4 121.5,157.6" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="121.5" cy="157.6" r="4" fill="#56708a"/><polyline points="119.8,118.8 114.8,116.9 110.2,114.7 106,112.2 102.3,109.5 99.1,106.6" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="99.1" cy="106.6" r="3.5" fill="#7d8f6e"/><polyline points="95.8,109.7 92.7,106.5 90.1,103.2 88.2,99.7 86.8,96.2 86.1,92.6" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="86.1" cy="92.6" r="1.9" fill="#56708a"/><polyline points="126,24.5 132.9,23.8 139.8,23.3 146.7,23.1 153.7,23.1 160.6,23.3" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="160.6" cy="23.3" r="3.1" fill="#7d8f6e"/><polyline points="129.8,164.4 123.5,163.7 117.3,162.9 111.1,161.9 105,160.7 99,159.3" fill="none" stroke="#c69a4c" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="99" cy="159.3" r="3.3" fill="#c69a4c"/><polyline points="41.2,78.5 42.7,74.5 44.6,70.6 47,66.7 49.8,63 53,59.3" fill="none" stroke="#b5654a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="53" cy="59.3" r="2.8" fill="#b5654a"/><polyline points="255.8,48.1 259.4,51.3 262.7,54.5 265.7,57.9 268.3,61.3 270.7,64.8" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="270.7" cy="64.8" r="2.8" fill="#56708a"/><polyline points="265.6,95.4 264.9,99.4 263.7,103.3 262.1,107.2 260.1,111.1 257.7,114.8" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="257.7" cy="114.8" r="3.3" fill="#7d8f6e"/><polyline points="257.8,67.4 260,71.3 261.8,75.2 263.2,79.1 264.1,83.1 264.6,87.1" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="264.6" cy="87.1" r="3.6" fill="#56708a"/><polyline points="116.3,132.8 110.1,131 104.1,128.9 98.5,126.5 93.3,123.8 88.5,120.9" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="88.5" cy="120.9" r="3.3" fill="#7d8f6e"/><polyline points="126.8,105 123.8,103.2 121.3,101.3 119.1,99.3 117.4,97.1 116.2,94.8" fill="none" stroke="#c69a4c" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="116.2" cy="94.8" r="2.2" fill="#c69a4c"/><polyline points="207.7,85.2 208.2,88.6 208.2,92.1 207.5,95.5 206.2,98.9 204.3,102.1" fill="none" stroke="#b5654a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="204.3" cy="102.1" r="3.5" fill="#b5654a"/><polyline points="180.1,120.2 174.6,121.8 168.9,123 163,124 157,124.5 150.9,124.8" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="150.9" cy="124.8" r="2.7" fill="#56708a"/><polyline points="276.1,109.3 274.3,112.8 272.2,116.3 269.8,119.8 267.1,123.1 264.1,126.4" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="264.1" cy="126.4" r="2.8" fill="#7d8f6e"/><polyline points="201.7,36.1 207.8,38.2 213.7,40.5 219.3,43.1 224.6,45.8 229.5,48.8" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="229.5" cy="48.8" r="3.6" fill="#56708a"/><polyline points="159.1,164.7 152.6,164.8 146.2,164.8 139.7,164.6 133.3,164.2 126.9,163.7" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="126.9" cy="163.7" r="2.7" fill="#7d8f6e"/><polyline points="188.6,43.4 194.9,45.3 200.9,47.5 206.6,50 212,52.7 216.9,55.7" fill="none" stroke="#c69a4c" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="216.9" cy="55.7" r="3.9" fill="#c69a4c"/><polyline points="202.3,111.2 198.4,114.1 194,116.7 189.2,119.1 184.1,121.1 178.6,122.9" fill="none" stroke="#b5654a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="178.6" cy="122.9" r="2.3" fill="#b5654a"/><polyline points="85.5,112.5 82.2,109.1 79.5,105.5 77.3,101.8 75.8,98 74.9,94.1" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="74.9" cy="94.1" r="3.1" fill="#56708a"/><polyline points="222.5,71.8 225,75.5 226.9,79.3 228.2,83.2 228.9,87.2 229.1,91.2" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="229.1" cy="91.2" r="2.7" fill="#7d8f6e"/><polyline points="59.3,88.8 59.8,84.7 60.8,80.6 62.3,76.6 64.4,72.7 67.1,68.9" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="67.1" cy="68.9" r="3.9" fill="#56708a"/><polyline points="34.3,103.2 33.1,99.3 32.4,95.3 32.1,91.4 32.1,87.4 32.6,83.4" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="32.6" cy="83.4" r="3.2" fill="#7d8f6e"/><polyline points="266.8,92.8 266.3,96.8 265.4,100.8 264.1,104.7 262.4,108.6 260.2,112.4" fill="none" stroke="#c69a4c" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="260.2" cy="112.4" r="3.8" fill="#c69a4c"/><polyline points="211,27.6 216.8,29.6 222.3,31.8 227.7,34.1 232.8,36.6 237.6,39.2" fill="none" stroke="#b5654a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="237.6" cy="39.2" r="3.6" fill="#b5654a"/><polyline points="101.4,135.6 95.4,133.3 89.8,130.8 84.5,128 79.6,125 75.1,121.7" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="75.1" cy="121.7" r="2" fill="#56708a"/><polyline points="263.4,95.4 262.6,99.4 261.3,103.4 259.7,107.3 257.6,111.2 255.2,115" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="255.2" cy="115" r="1.9" fill="#7d8f6e"/><polyline points="211.3,112 207.5,115.2 203.3,118.1 198.5,120.8 193.4,123.3 187.8,125.5" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="187.8" cy="125.5" r="2.5" fill="#56708a"/><polyline points="187.6,76.3 190.1,78.8 192,81.5 193.4,84.3 194.2,87.1 194.5,90" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="194.5" cy="90" r="2.1" fill="#7d8f6e"/><polyline points="139.6,121.3 134,120.5 128.5,119.4 123.3,117.9 118.3,116.2 113.7,114.1" fill="none" stroke="#c69a4c" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="113.7" cy="114.1" r="1.9" fill="#c69a4c"/><polyline points="33.5,55.9 36.6,52.6 39.9,49.5 43.5,46.4 47.4,43.4 51.5,40.6" fill="none" stroke="#b5654a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="51.5" cy="40.6" r="2.1" fill="#b5654a"/><polyline points="136.8,134.2 130.1,133.3 123.5,132.1 117.2,130.6 111.1,128.8 105.3,126.7" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="105.3" cy="126.7" r="2.6" fill="#56708a"/><polyline points="156.6,56.1 162.6,56.6 168.4,57.5 174,58.8 179.4,60.4 184.5,62.2" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="184.5" cy="62.2" r="4" fill="#7d8f6e"/><polyline points="60.6,115.6 57.6,111.8 55.1,108 53.1,104 51.7,99.9 50.7,95.8" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="50.7" cy="95.8" r="2" fill="#56708a"/><polyline points="146.8,121.9 141,121.6 135.3,120.8 129.8,119.8 124.5,118.4 119.5,116.7" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="119.5" cy="116.7" r="2.4" fill="#7d8f6e"/><polyline points="242.8,140.5 238.2,143.2 233.3,145.7 228.2,148.1 222.9,150.3 217.4,152.4" fill="none" stroke="#c69a4c" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="217.4" cy="152.4" r="1.9" fill="#c69a4c"/><polyline points="14.6,93.9 14.4,90.4 14.5,86.8 14.9,83.3 15.6,79.7 16.6,76.2" fill="none" stroke="#b5654a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="16.6" cy="76.2" r="2.1" fill="#b5654a"/><polyline points="255,79.9 256,84 256.4,88.1 256.4,92.2 255.9,96.3 255,100.4" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="255" cy="100.4" r="3" fill="#56708a"/><polyline points="214.7,20.3 220,22 225.1,23.8 230.1,25.8 235,27.9 239.7,30.2" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="239.7" cy="30.2" r="3.3" fill="#7d8f6e"/><polyline points="127,133.5 120.5,132.1 114.2,130.5 108.2,128.5 102.5,126.3 97.2,123.7" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="97.2" cy="123.7" r="2.2" fill="#56708a"/><polyline points="26.5,94.8 26.2,90.9 26.3,87 26.8,83.2 27.6,79.3 28.8,75.5" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="28.8" cy="75.5" r="3.5" fill="#7d8f6e"/><polyline points="197.4,131.7 191.3,133.8 184.9,135.6 178.3,137.1 171.5,138.3 164.6,139.2" fill="none" stroke="#c69a4c" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="164.6" cy="139.2" r="3.6" fill="#c69a4c"/><polyline points="206.7,17.8 212.2,19.3 217.5,20.9 222.8,22.7 227.8,24.6 232.8,26.6" fill="none" stroke="#b5654a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="232.8" cy="26.6" r="3.6" fill="#b5654a"/><polyline points="109.7,20.7 116,19.6 122.4,18.7 128.8,17.9 135.4,17.4 141.9,17.1" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="141.9" cy="17.1" r="2.3" fill="#56708a"/><polyline points="117.2,147 110.5,145.6 103.9,143.9 97.6,142 91.6,139.8 85.8,137.3" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="85.8" cy="137.3" r="1.9" fill="#7d8f6e"/><polyline points="164.7,109.5 160.5,110.4 156.3,110.9 151.9,111.2 147.6,111.2 143.2,110.9" fill="none" stroke="#56708a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="143.2" cy="110.9" r="2.4" fill="#56708a"/><polyline points="249.7,53.5 253.2,57 256.4,60.5 259.2,64.1 261.7,67.9 263.7,71.7" fill="none" stroke="#7d8f6e" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="263.7" cy="71.7" r="2.8" fill="#7d8f6e"/><polyline points="278.4,66.6 280.2,70.1 281.6,73.5 282.8,77.1 283.7,80.6 284.3,84.2" fill="none" stroke="#c69a4c" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="284.3" cy="84.2" r="3.9" fill="#c69a4c"/><polyline points="199.6,133.4 193.4,135.5 187,137.4 180.4,138.9 173.6,140.1 166.6,141.1" fill="none" stroke="#b5654a" stroke-width="1.4" stroke-linecap="round" opacity=".45"/><circle cx="166.6" cy="141.1" r="2.3" fill="#b5654a"/><circle cx="150" cy="90" r="3" fill="#26231f"/></svg>
+          <div class="card-body">
+            <span class="num">02</span>
+            <h3>Simulation</h3>
+            <p>particles · N-body · fluids · rigid bodies</p>
+            <div class="proof"><span class="pdot"></span>Bullet → ammo.js · Box2D</div>
+          </div>
+        </div>
+        <div class="card fragment" data-fragment-index="2">
+          <svg class="fig" viewBox="0 0 300 180" role="img" aria-label="Two overlapping polygons with a hatched intersection and triangulation lines."><rect width="300" height="180" fill="#f3ecdf"/><defs><pattern id="cpu-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#b5654a" stroke-width="1.6"/></pattern><clipPath id="cpu-clipA"><polygon points="34,40 168,28 186,118 98,152 26,112"/></clipPath></defs><polygon points="34,40 168,28 186,118 98,152 26,112" fill="rgba(125,143,110,.28)"/><polygon points="242,124 190,154 138,124 138,64 190,34 242,64" fill="rgba(86,112,138,.22)"/><polygon points="242,124 190,154 138,124 138,64 190,34 242,64" fill="url(#cpu-hatch)" clip-path="url(#cpu-clipA)"/><g stroke="#26231f" stroke-width=".9" stroke-dasharray="3 3" opacity=".45"><line x1="34" y1="40" x2="186" y2="118"/><line x1="34" y1="40" x2="98" y2="152"/></g><polygon points="34,40 168,28 186,118 98,152 26,112" fill="none" stroke="#26231f" stroke-width="1.3"/><polygon points="242,124 190,154 138,124 138,64 190,34 242,64" fill="none" stroke="#26231f" stroke-width="1.3"/><rect x="31" y="37" width="6" height="6" fill="#fbfaf8" stroke="#26231f" stroke-width="1"/><rect x="165" y="25" width="6" height="6" fill="#fbfaf8" stroke="#26231f" stroke-width="1"/><rect x="183" y="115" width="6" height="6" fill="#fbfaf8" stroke="#26231f" stroke-width="1"/><rect x="95" y="149" width="6" height="6" fill="#fbfaf8" stroke="#26231f" stroke-width="1"/><rect x="23" y="109" width="6" height="6" fill="#fbfaf8" stroke="#26231f" stroke-width="1"/><rect x="239" y="121" width="6" height="6" fill="#fbfaf8" stroke="#26231f" stroke-width="1"/><rect x="187" y="151" width="6" height="6" fill="#fbfaf8" stroke="#26231f" stroke-width="1"/><rect x="135" y="121" width="6" height="6" fill="#fbfaf8" stroke="#26231f" stroke-width="1"/><rect x="135" y="61" width="6" height="6" fill="#fbfaf8" stroke="#26231f" stroke-width="1"/><rect x="187" y="31" width="6" height="6" fill="#fbfaf8" stroke="#26231f" stroke-width="1"/><rect x="239" y="61" width="6" height="6" fill="#fbfaf8" stroke="#26231f" stroke-width="1"/></svg>
+          <div class="card-body">
+            <span class="num">03</span>
+            <h3>Geometry &amp; CAD</h3>
+            <p>polygon booleans · triangulation · meshes</p>
+            <div class="proof"><span class="pdot"></span>AutoCAD Web · Emscripten</div>
+          </div>
+        </div>
+        <div class="card fragment" data-fragment-index="3">
+          <svg class="fig" viewBox="0 0 300 180" role="img" aria-label="A pixel grid convolved by a 3 by 3 kernel into a smaller grid, above an audio waveform."><rect width="300" height="180" fill="#f3e8e6"/><rect x="22" y="22" width="12.5" height="12.5" fill="#56708a" opacity="0.18"/><rect x="36" y="22" width="12.5" height="12.5" fill="#56708a" opacity="0.26"/><rect x="50" y="22" width="12.5" height="12.5" fill="#56708a" opacity="0.34"/><rect x="64" y="22" width="12.5" height="12.5" fill="#56708a" opacity="0.35"/><rect x="78" y="22" width="12.5" height="12.5" fill="#56708a" opacity="0.28"/><rect x="92" y="22" width="12.5" height="12.5" fill="#56708a" opacity="0.19"/><rect x="106" y="22" width="12.5" height="12.5" fill="#56708a" opacity="0.13"/><rect x="22" y="36" width="12.5" height="12.5" fill="#56708a" opacity="0.24"/><rect x="36" y="36" width="12.5" height="12.5" fill="#56708a" opacity="0.40"/><rect x="50" y="36" width="12.5" height="12.5" fill="#56708a" opacity="0.55"/><rect x="64" y="36" width="12.5" height="12.5" fill="#56708a" opacity="0.56"/><rect x="78" y="36" width="12.5" height="12.5" fill="#56708a" opacity="0.43"/><rect x="92" y="36" width="12.5" height="12.5" fill="#56708a" opacity="0.27"/><rect x="106" y="36" width="12.5" height="12.5" fill="#56708a" opacity="0.16"/><rect x="22" y="50" width="12.5" height="12.5" fill="#56708a" opacity="0.28"/><rect x="36" y="50" width="12.5" height="12.5" fill="#56708a" opacity="0.49"/><rect x="50" y="50" width="12.5" height="12.5" fill="#56708a" opacity="0.68"/><rect x="64" y="50" width="12.5" height="12.5" fill="#56708a" opacity="0.70"/><rect x="78" y="50" width="12.5" height="12.5" fill="#56708a" opacity="0.54"/><rect x="92" y="50" width="12.5" height="12.5" fill="#56708a" opacity="0.33"/><rect x="106" y="50" width="12.5" height="12.5" fill="#56708a" opacity="0.19"/><rect x="22" y="64" width="12.5" height="12.5" fill="#56708a" opacity="0.26"/><rect x="36" y="64" width="12.5" height="12.5" fill="#56708a" opacity="0.45"/><rect x="50" y="64" width="12.5" height="12.5" fill="#56708a" opacity="0.62"/><rect x="64" y="64" width="12.5" height="12.5" fill="#56708a" opacity="0.64"/><rect x="78" y="64" width="12.5" height="12.5" fill="#56708a" opacity="0.52"/><rect x="92" y="64" width="12.5" height="12.5" fill="#56708a" opacity="0.38"/><rect x="106" y="64" width="12.5" height="12.5" fill="#56708a" opacity="0.26"/><rect x="22" y="78" width="12.5" height="12.5" fill="#56708a" opacity="0.20"/><rect x="36" y="78" width="12.5" height="12.5" fill="#56708a" opacity="0.32"/><rect x="50" y="78" width="12.5" height="12.5" fill="#56708a" opacity="0.42"/><rect x="64" y="78" width="12.5" height="12.5" fill="#56708a" opacity="0.45"/><rect x="78" y="78" width="12.5" height="12.5" fill="#56708a" opacity="0.43"/><rect x="92" y="78" width="12.5" height="12.5" fill="#56708a" opacity="0.46"/><rect x="106" y="78" width="12.5" height="12.5" fill="#56708a" opacity="0.38"/><rect x="22" y="92" width="12.5" height="12.5" fill="#56708a" opacity="0.14"/><rect x="36" y="92" width="12.5" height="12.5" fill="#56708a" opacity="0.19"/><rect x="50" y="92" width="12.5" height="12.5" fill="#56708a" opacity="0.24"/><rect x="64" y="92" width="12.5" height="12.5" fill="#56708a" opacity="0.26"/><rect x="78" y="92" width="12.5" height="12.5" fill="#56708a" opacity="0.29"/><rect x="92" y="92" width="12.5" height="12.5" fill="#56708a" opacity="0.39"/><rect x="106" y="92" width="12.5" height="12.5" fill="#56708a" opacity="0.36"/><rect x="35" y="35" width="42.5" height="42.5" fill="none" stroke="#b5654a" stroke-width="2"/><rect x="184" y="36" width="12.5" height="12.5" fill="#56708a" opacity="0.57"/><rect x="198" y="36" width="12.5" height="12.5" fill="#56708a" opacity="0.74"/><rect x="212" y="36" width="12.5" height="12.5" fill="#56708a" opacity="0.76"/><rect x="226" y="36" width="12.5" height="12.5" fill="#56708a" opacity="0.62"/><rect x="240" y="36" width="12.5" height="12.5" fill="#56708a" opacity="0.40"/><rect x="184" y="50" width="12.5" height="12.5" fill="#56708a" opacity="0.67"/><rect x="198" y="50" width="12.5" height="12.5" fill="#56708a" opacity="0.85"/><rect x="212" y="50" width="12.5" height="12.5" fill="#56708a" opacity="0.85"/><rect x="226" y="50" width="12.5" height="12.5" fill="#56708a" opacity="0.75"/><rect x="240" y="50" width="12.5" height="12.5" fill="#56708a" opacity="0.51"/><rect x="184" y="64" width="12.5" height="12.5" fill="#56708a" opacity="0.63"/><rect x="198" y="64" width="12.5" height="12.5" fill="#56708a" opacity="0.82"/><rect x="212" y="64" width="12.5" height="12.5" fill="#56708a" opacity="0.85"/><rect x="226" y="64" width="12.5" height="12.5" fill="#56708a" opacity="0.77"/><rect x="240" y="64" width="12.5" height="12.5" fill="#56708a" opacity="0.59"/><rect x="184" y="78" width="12.5" height="12.5" fill="#56708a" opacity="0.47"/><rect x="198" y="78" width="12.5" height="12.5" fill="#56708a" opacity="0.60"/><rect x="212" y="78" width="12.5" height="12.5" fill="#56708a" opacity="0.66"/><rect x="226" y="78" width="12.5" height="12.5" fill="#56708a" opacity="0.65"/><rect x="240" y="78" width="12.5" height="12.5" fill="#56708a" opacity="0.59"/><rect x="183" y="35" width="14.5" height="14.5" fill="none" stroke="#b5654a" stroke-width="2"/><g stroke="#b5654a" stroke-width=".9" stroke-dasharray="3 3" opacity=".7"><line x1="77" y1="35" x2="183" y2="35"/><line x1="77" y1="77" x2="183" y2="50"/></g><text x="22" y="122" font-size="11" fill="#8e867a">3×3 kernel</text><polyline points="20,150 23,150.2 26,150.7 29,151.3 32,151.8 35,151.7 38,150.8 41,149.2 44,147.2 47,145.4 50,144.4 53,144.8 56,146.6 59,149.7 62,153.2 65,156.3 68,158.1 71,157.9 74,155.9 77,152.5 80,148.6 83,145.2 86,143.1 89,142.7 92,144.1 95,146.6 98,149.5 101,152.1 104,153.8 107,154.3 110,153.9 113,152.7 116,151.2 119,149.6 122,148.2 125,147.3 128,146.8 131,147 134,147.9 137,149.5 140,151.6 143,153.9 146,155.7 149,156.5 152,155.7 155,153.1 158,149.2 161,144.7 164,140.7 167,138.6 170,139 173,142.3 176,147.7 179,154.1 182,159.8 185,163.4 188,163.9 191,161.1 194,155.8 197,149.4 200,143.5 203,139.5 206,138.2 209,139.7 212,143.4 215,148 218,152.3 221,155.3 224,156.6 227,156.1 230,154.4 233,152.1 236,150 239,148.5 242,147.8 245,147.8 248,148.3 251,149 254,149.7 257,150.2 260,150.5 263,150.6 266,150.5 269,150.4 272,150.2 275,150 278,150" fill="none" stroke="#56708a" stroke-width="1.5"/><line x1="20" y1="150" x2="280" y2="150" stroke="#26231f" stroke-width=".6" opacity=".3"/></svg>
+          <div class="card-body">
+            <span class="num">04</span>
+            <h3>Media &amp; ML</h3>
+            <p>codecs · image filters · CPU inference</p>
+            <div class="proof"><span class="pdot"></span>Google Meet blur · WASM SIMD</div>
+          </div>
+        </div>
+      </div>
+
+      <p class="thread fragment" data-fragment-index="3">In a user-facing app, 3× is the gap between <em>20&nbsp;fps and 60&nbsp;fps</em>: between janky and smooth.</p>
+
+      <p class="refs refs-grid fragment" data-fragment-index="3"><b>Sources</b><span>Figma: <a href="https://figma.com/blog/webassembly-cut-figmas-load-time-by-3x" target="_blank" rel="noopener">figma.com/blog/webassembly-cut-figmas-load-time-by-3x</a></span><span>Bullet: <a href="https://github.com/kripken/ammo.js" target="_blank" rel="noopener">github.com/kripken/ammo.js</a></span><span>AutoCAD: <a href="https://infoq.com/presentations/autocad-webassembly" target="_blank" rel="noopener">infoq.com/presentations/autocad-webassembly</a></span><span>Meet: <a href="https://research.google/blog/background-features-in-google-meet-powered-by-web-ml" target="_blank" rel="noopener">research.google/blog/background-features-in-google-meet-powered-by-web-ml</a></span></p>
+    </section>
+
+    <!-- 6. Beyond speed -->
+    <section class="s-why">
+      <div class="kicker"><span class="dot"></span>Not just performance</div>
+      <h2>Beyond <em>speed.</em></h2>
+
+      <ol class="reasons">
+        <li class="fragment" data-fragment-index="0">
+          <span class="n">01</span>
+          <div><h3>You already have the code</h3><p>Decades of C++ in CAD, EDA and imaging. Port it, don’t rewrite it.</p></div>
+        </li>
+        <li class="fragment" data-fragment-index="1">
+          <span class="n">02</span>
+          <div><h3>The C++ ecosystem</h3><p>Proven C and C++ libraries:<br><code>Dear ImGui</code> <code>HarfBuzz</code> <code>OpenCV</code> <code>SQLite</code> <code>Box2D</code> <code>Eigen</code></p></div>
+        </li>
+        <li class="fragment" data-fragment-index="2">
+          <span class="n">03</span>
+          <div><h3>A native build for free</h3><p>The same core ships to desktop, and runs under real debuggers, profilers and ASan / UBSan.</p></div>
+        </li>
+        <li class="fragment" data-fragment-index="3">
+          <span class="n">04</span>
+          <div><h3>Control</h3><p>You choose the memory layout: flat structs, back to back. No GC pauses.</p></div>
+        </li>
+      </ol>
+    </section>
+
+    <!-- 7. Performance in numbers -->
+    <section class="s-perf">
+      <div class="kicker"><span class="dot"></span>The micro-benchmark</div>
+      <h2>Performance, <em>in numbers.</em></h2>
+
+      <div class="perf-grid">
+        <figure class="perf-chart">
+          <svg class="diagram chart" viewBox="0 0 960 480" role="img"
+           aria-label="Milliseconds per simulation step at 5,000 nodes. JS objects 21.4, JS typed arrays 19.3, WASM 16.5, WASM SIMD 4.1. The 60 fps frame budget is 16.6 milliseconds; both JS variants exceed it, WASM SIMD is 4.7 times faster than typed JS.">
+        <defs><pattern id="perf-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#b5654a" stroke-width="2"/></pattern></defs>
+        <line class="grid" x1="250" y1="44" x2="250" y2="438"/><text x="250" y="462" text-anchor="middle" font-size="14" class="muted">0</text><line class="grid" x1="356.7" y1="44" x2="356.7" y2="438"/><text x="356.7" y="462" text-anchor="middle" font-size="14" class="muted">4</text><line class="grid" x1="463.3" y1="44" x2="463.3" y2="438"/><text x="463.3" y="462" text-anchor="middle" font-size="14" class="muted">8</text><line class="grid" x1="570" y1="44" x2="570" y2="438"/><text x="570" y="462" text-anchor="middle" font-size="14" class="muted">12</text><line class="grid" x1="676.7" y1="44" x2="676.7" y2="438"/><text x="676.7" y="462" text-anchor="middle" font-size="14" class="muted">16</text><line class="grid" x1="783.3" y1="44" x2="783.3" y2="438"/><text x="783.3" y="462" text-anchor="middle" font-size="14" class="muted">20</text><line class="grid" x1="890" y1="44" x2="890" y2="438"/><text x="890" y="462" text-anchor="middle" font-size="14" class="muted">24</text>
+        <line class="axis" x1="250" y1="44" x2="250" y2="438"/>
+        <line class="budget" x1="692.7" y1="30" x2="692.7" y2="438"/>
+        <text x="692.7" y="20" text-anchor="middle" font-size="15" class="budget-label">16.6 ms · 60 fps</text>
+        <g class="fragment" data-fragment-index="0"><text x="0" y="86" font-size="26" class="label-serif">JS objects</text><text x="0" y="110" font-size="14" class="muted">array of {x, y}</text><rect class="bar js1" x="250" y="58" width="569.3" height="56" rx="4"/><rect class="bar over" x="692.7" y="58" width="126.7" height="56"/><text x="833.3" y="94" font-size="20" class="val">21.4 ms</text><text x="0" y="182" font-size="26" class="label-serif">JS typed</text><text x="0" y="206" font-size="14" class="muted">Float32Array</text><rect class="bar js2" x="250" y="154" width="514.7" height="56" rx="4"/><rect class="bar over" x="692.7" y="154" width="72" height="56"/><text x="778.7" y="190" font-size="20" class="val">19.3 ms</text></g>
+        <g class="fragment" data-fragment-index="1"><text x="0" y="278" font-size="26" class="label-serif">WASM</text><text x="0" y="302" font-size="14" class="muted">em++ -O3</text><rect class="bar wsc" x="250" y="250" width="438.7" height="56" rx="4"/><text x="704.7" y="286" font-size="20" class="val">16.5 ms</text><text x="800.7" y="286" font-size="17" class="muted">only 1.17×</text></g>
+        <g class="fragment" data-fragment-index="2"><text x="0" y="374" font-size="26" class="label-serif">WASM SIMD</text><text x="0" y="398" font-size="14" class="muted">-msimd128 · f32x4</text><rect class="bar wsimd" x="250" y="346" width="109.8" height="56" rx="4"/><text x="373.8" y="382" font-size="20" class="val">4.1 ms</text><text x="477.8" y="384" font-size="34" class="label-serif accent">4.7× faster</text></g>
+        <text x="266" y="476" font-size="13" class="muted"> </text>
+      </svg>
+          <figcaption class="caption">ms per step · 5,000 nodes · lower is better</figcaption>
+        </figure>
+
+        <div class="perf-side">
+          <div class="code-card">
+            <span class="tab">repulsion · N² pairs</span>
+            <pre><code class="language-cpp" data-trim data-noescape>
+for (int i = 0; i &lt; n; ++i) {
+  float fx = 0, fy = 0;
+  for (int j = 0; j &lt; n; ++j) {
+    float dx = x[i] - x[j];
+    float dy = y[i] - y[j];
+    float f  = K / (dx*dx + dy*dy + EPS);
+    fx += dx * f;  fy += dy * f;
+  }
+  outFx[i] = fx;  outFy[i] = fy;
+}
+            </code></pre>
+          </div>
+          <p class="method">Same algorithm in every variant · 25M pair interactions per step · single thread · median of 20 runs · Chrome 159, Apple M5 Max.</p>
+        </div>
+      </div>
+
+      <p class="refs fragment" data-fragment-index="2"><b>WASM SIMD in C++</b><span><a href="https://emscripten.org/docs/porting/simd.html" target="_blank" rel="noopener">emscripten.org/docs/porting/simd.html</a></span></p>
+    </section>
+
+    <!-- 8. Live demo -->
+    <section class="s-demo" data-state="is-demo"
+             data-background-iframe="demos/shapes/index.html?count=1000000&amp;hud=0"
+             data-background-interactive data-background-color="#14141a">
+      <div class="demo-chip">
+        <span class="dot"></span>Demo · a million interactive shapes
+      </div>
+    </section>
+
+    <!-- 9. Part 1: how does a GPU draw? -->
+    <section class="s-section">
+      <div class="section-num">01</div>
+      <div class="section-body">
+        <div class="kicker"><span class="dot"></span>Act one</div>
+        <h2>How does a GPU <em>draw?</em></h2>
+        <hr class="rule">
+      </div>
+    </section>
+
+    <!-- 10. Drawing a rectangle -->
+    <section class="s-verts" data-figure="verts">
+      <div class="verts-grid">
+        <div class="verts-text">
+          <div class="kicker"><span class="dot"></span>How a GPU draws · 1 of 3</div>
+          <h2>Drawing a <em>rectangle.</em></h2>
+          <ol class="beats">
+            <li class="fragment" data-fragment-index="0">
+              <span class="n">01</span>
+              <div><h3>Vertices</h3></div>
+            </li>
+            <li class="fragment" data-fragment-index="1">
+              <span class="n">02</span>
+              <div><h3>Vertex shader</h3><p>A small program that runs once per vertex, in parallel, and says where it lands on screen.</p>
+                <code class="snip">gl_Position = camera(center + rotate(corner · size));</code></div>
+            </li>
+            <li class="fragment" data-fragment-index="2">
+              <span class="n">03</span>
+              <div><h3>Triangles</h3><p>Every three vertices in a row make a triangle. Four vertices, two triangles: a <em>triangle strip</em>.</p></div>
+            </li>
+          </ol>
+        </div>
+        <canvas class="fig" id="verts" style="width:760px;height:640px"></canvas>
+      </div>
+    </section>
+
+    <!-- 11. Filling the pixels -->
+    <section class="s-verts s-pixels" data-figure="pixels">
+      <div class="verts-grid">
+        <div class="verts-text">
+          <div class="kicker"><span class="dot"></span>How a GPU draws · 2 of 3</div>
+          <h2>Filling the <em>pixels.</em></h2>
+          <ol class="beats" start="4">
+            <li class="fragment" data-fragment-index="0">
+              <span class="n">04</span>
+              <div><h3>Rasterizer</h3><p>Finds the pixels each triangle covers.</p></div>
+            </li>
+            <li class="fragment" data-fragment-index="1">
+              <span class="n">05</span>
+              <div><h3>Fragment shader</h3><p>A small program that runs once per pixel, in parallel, and says what colour it is.</p>
+                <code class="snip">o_color = vec4(0.71, 0.40, 0.29, 1.0);</code></div>
+            </li>
+            <li class="fragment" data-fragment-index="2">
+              <span class="n">06</span>
+              <div><h3>Interpolation</h3><p>Values from the vertices arrive blended across every pixel.</p>
+                <code class="snip">o_color = mix(clay, slate, uv.x);</code></div>
+            </li>
+          </ol>
+        </div>
+        <canvas class="fig" id="pixels" style="width:760px;height:640px"></canvas>
+      </div>
+    </section>
+
+    <!-- 12. One draw call -->
+    <section class="s-pipe" data-figure="pipe">
+      <div class="pipe-head">
+        <div class="kicker"><span class="dot"></span>How a GPU draws · 3 of 3</div>
+        <h2>One draw <em>call.</em></h2>
+      </div>
+      <div class="pipe-row">
+        <div class="cpu-card">
+          <div class="tag">CPU · C++</div>
+          <code class="call">pass.draw(4, 1);</code>
+          <div class="args">4 vertices · 1 rectangle</div>
+        </div>
+        <svg class="pipe-arrow" viewBox="0 0 60 24" width="60" height="24" aria-hidden="true">
+          <line x1="4" y1="12" x2="50" y2="12" stroke="#B5654A" stroke-width="2"/>
+          <path d="M44 5 L54 12 L44 19" fill="none" stroke="#B5654A" stroke-width="2"/>
+        </svg>
+        <div class="gpu-frame">
+          <div class="tag">GPU</div>
+          <canvas class="fig" id="pipe" style="width:994px;height:214px"></canvas>
+        </div>
+      </div>
+      <p class="refs"><b>Learn WebGL2</b><span><a href="https://webgl2fundamentals.org" target="_blank" rel="noopener">webgl2fundamentals.org</a></span></p>
+    </section>
+
+    <!-- 13. From C++ to pixels -->
+    <section class="s-stack">
+      <div class="stack-head">
+        <div class="kicker"><span class="dot"></span>The whole picture</div>
+        <h2>From C++ to <em>pixels.</em></h2>
+      </div>
+      <svg class="stack-svg" viewBox="0 0 1392 510" width="1392" height="510" aria-label="From C++ through JavaScript, the browser and the driver to the GPU">
+        <defs><marker id="stk-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#57514A" stroke-width="1.6"/></marker></defs>
+        <g>
+          <rect class="band" x="0" y="0" width="1392" height="150" rx="12"/><text class="band-label" x="24" y="34">Your page</text>
+          <g class="box is-cpp">
+            <rect x="190" y="23" width="460" height="104" rx="10"/>
+            <text class="b-name" x="214" y="63">C++</text>
+            <text class="b-role" x="214" y="90">Renderer, compiled to WASM</text>
+            <text class="b-code" x="214" y="113">pass.draw(4, 1) → glDrawArrays(…)</text>
+            </g>
+        </g>
+        <g class="fragment" data-fragment-index="0">
+          <line class="boundary" x1="780" y1="10" x2="780" y2="92"/>
+          <line class="arr" x1="658" y1="75.0" x2="902" y2="75.0" marker-end="url(#stk-head)"/>
+          <text class="boundary-label" x="780" y="111">every WebGL call</text>
+          <text class="boundary-label" x="780" y="128">crosses here</text>
+          <g class="box is-js">
+            <rect x="910" y="23" width="460" height="104" rx="10"/>
+            <text class="b-name" x="934" y="63">JavaScript</text>
+            <text class="b-role" x="934" y="90">Emscripten’s glue code</text>
+            <text class="b-code" x="934" y="113">GLctx.drawArrays(5, 0, 4)</text>
+            </g>
+        </g>
+        <g class="fragment" data-fragment-index="1">
+          <rect class="band" x="0" y="180" width="1392" height="150" rx="12"/><text class="band-label" x="24" y="214">Browser</text>
+          <line class="arr" x1="1140.0" y1="133" x2="1140.0" y2="197" marker-end="url(#stk-head)"/>
+          <g class="box is-webgl">
+            <rect x="910" y="203" width="460" height="104" rx="10"/>
+            <text class="b-name" x="934" y="249">WebGL2</text>
+            <text class="b-role" x="934" y="279">Checks every call, queues it</text>
+            </g>
+          <line class="arr" x1="902" y1="255.0" x2="658" y2="255.0" marker-end="url(#stk-head)"/>
+          <g class="box is-gpuproc">
+            <rect x="190" y="203" width="460" height="104" rx="10"/>
+            <text class="b-name" x="214" y="243">GPU process</text>
+            <text class="b-role" x="214" y="270">Translates to the system’s graphics API</text>
+            <text class="b-code" x="214" y="293">Metal · Direct3D · Vulkan</text>
+            </g>
+        </g>
+        <g class="fragment" data-fragment-index="2">
+          <rect class="band" x="0" y="360" width="1392" height="150" rx="12"/><text class="band-label" x="24" y="394">System</text>
+          <line class="arr" x1="420.0" y1="313" x2="420.0" y2="377" marker-end="url(#stk-head)"/>
+          <g class="box is-driver">
+            <rect x="190" y="383" width="460" height="104" rx="10"/>
+            <text class="b-name" x="214" y="429">Driver</text>
+            <text class="b-role" x="214" y="459">Turns it into commands for this GPU</text>
+            </g>
+          <line class="arr" x1="658" y1="435.0" x2="902" y2="435.0" marker-end="url(#stk-head)"/>
+          <g class="box is-gpu">
+            <rect x="910" y="383" width="460" height="104" rx="10"/>
+            <text class="b-name" x="934" y="429">GPU</text>
+            <text class="b-role" x="934" y="459">Runs the shaders</text>
+            <rect class="b-icon" x="1266" y="414.0" width="68" height="42" transform="rotate(-11.5 1300 435.0)"/>
+            </g>
+        </g>
+      </svg>
+    </section>
+
+    <!-- 14. Part 2 -->
+    <section class="s-section">
+      <div class="section-num">02</div>
+      <div class="section-body">
+        <div class="kicker"><span class="dot"></span>Act two</div>
+        <h2>From one to a <em>million.</em></h2>
+        <hr class="rule">
+      </div>
+    </section>
+
+    <!-- 15. One call, a million shapes -->
+    <section class="s-verts s-inst" data-figure="inst" data-sync="step">
+      <div class="verts-grid">
+        <div class="verts-text">
+          <div class="kicker"><span class="dot"></span>Instancing</div>
+          <h2>One call, a million <em>shapes.</em></h2>
+          <div class="cpu-card">
+            <div class="tag">CPU · C++</div>
+            <pre class="call st st-n1">pass.draw(4, 1);</pre>
+            <pre class="call st st-0">for (auto&amp; s : shapes) {
+  setShape(s);
+  pass.draw(4, 1);
+}</pre>
+            <pre class="call st st-1">pass.draw(4, <b>4</b>);</pre>
+            <pre class="call st st-2">pass.draw(4, <b>1'000'000</b>);</pre>
+          </div>
+          <div class="recs st st-1 st-2">
+            <div class="recs-label">one record per instance</div>
+            <div class="rec head"><span></span><span>position · size</span><span>tilt · shape</span><span>colour</span></div>
+            <div class="rec"><span class="id">#0</span><i></i><i></i><i style="background:#B5654A"></i></div>
+            <div class="rec"><span class="id">#1</span><i></i><i></i><i style="background:#56708A"></i></div>
+            <div class="rec"><span class="id">#2</span><i></i><i></i><i style="background:#7D8F6E"></i></div>
+            <div class="rec"><span class="id">#3</span><i></i><i></i><i style="background:#C69A4C"></i></div>
+            <div class="rec more st st-2"><span class="id">⋮</span><span class="total">1,000,000 × 48 B = 48 MB</span></div>
+          </div>
+        </div>
+        <canvas class="fig" id="inst" style="width:760px;height:640px"></canvas>
+      </div>
+      <span class="fragment step"></span>
+      <span class="fragment step"></span>
+      <span class="fragment step"></span>
+      <p class="refs"><b>Read more</b><span><a href="https://webgl2fundamentals.org/webgl/lessons/webgl-instanced-drawing.html" target="_blank" rel="noopener">webgl2fundamentals.org/webgl/lessons/webgl-instanced-drawing.html</a></span></p>
+    </section>
+
+    <!-- 16. 48 bytes, no pointers -->
+    <section class="s-code" data-sync="bytes">
+      <div class="kicker"><span class="dot"></span>The record</div>
+      <h2>48 bytes, <em>no pointers.</em></h2>
+
+      <div class="code-grid">
+        <div class="code-card">
+          <span class="tab">ShapeInstance.hpp</span>
+          <pre><code class="language-cpp" data-trim data-noescape data-line-numbers="1-17|2-4|6-8|10-11|14-17|8">
+struct ShapeInstance {
+  // vec4 @ location 0
+  float centerX, centerY;
+  float halfWidth, halfHeight;
+
+  // vec4 @ location 1
+  float rotation, cornerRadius;
+  float param, shapeType;
+
+  // vec4 @ location 2
+  float r, g, b, a;
+};
+
+static_assert(sizeof(ShapeInstance) == 48);
+static_assert(offsetof(ShapeInstance, rotation) == 16);
+static_assert(offsetof(ShapeInstance, r) == 32);
+static_assert(std::is_trivially_copyable_v&lt;ShapeInstance&gt;);
+          </code></pre>
+        </div>
+
+        <figure class="bytes">
+          <div class="bytes-head">
+            <span class="g g-a">position · size</span>
+            <span class="g g-b">tilt · shape</span>
+            <span class="g g-c">colour</span>
+          </div>
+          <div class="bytes-row">
+            <i class="a"><span>cx</span></i><i class="a"><span>cy</span></i><i class="a"><span>hw</span></i><i class="a"><span>hh</span></i>
+            <i class="b"><span>rot</span></i><i class="b"><span>rad</span></i><i class="b"><span>prm</span></i><i class="b"><span>type</span></i>
+            <i class="c"><span>r</span></i><i class="c"><span>g</span></i><i class="c"><span>b</span></i><i class="c"><span>a</span></i>
+          </div>
+          <div class="bytes-ticks"><span>0</span><span>16</span><span>32</span><span>48</span></div>
+          <p class="bytes-cap cap-n1">12 floats · 3 × vec4 · zero padding</p>
+          <p class="bytes-cap cap-3">Checked by the compiler: size, offsets, trivially copyable.</p>
+
+          <div class="alt">
+            <div class="alt-label">What if <code>shapeType</code> were a <code>uint8_t</code> enum?</div>
+            <div class="bytes-row alt-row">
+              <i class="a"><span>cx</span></i><i class="a"><span>cy</span></i><i class="a"><span>hw</span></i><i class="a"><span>hh</span></i>
+              <i class="b"><span>rot</span></i><i class="b"><span>rad</span></i><i class="b"><span>prm</span></i><i class="split"><b class="t"></b><b class="pad"></b><b class="pad"></b><b class="pad"></b></i>
+              <i class="c"><span>r</span></i><i class="c"><span>g</span></i><i class="c"><span>b</span></i><i class="c"><span>a</span></i>
+            </div>
+            <p class="bytes-cap show" style="margin-top:34px">1 byte + 3 bytes padding: still 48 bytes.<br><em>And the GPU reads it as a float.</em></p>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 17. WASM linear memory -->
+    <section class="s-mem" data-sync="step">
+      <div class="stack-head">
+        <div class="kicker"><span class="dot"></span>Where a pointer points</div>
+        <h2>WASM linear <em>memory.</em></h2>
+      </div>
+      <svg class="mem-svg" viewBox="0 0 1392 470" width="1392" height="470" aria-label="WASM linear memory, a pointer as an offset, JavaScript's view and the GPU copy">
+        <defs><marker id="mem-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="context-stroke" stroke-width="1.6"/></marker></defs>
+        <text class="m-label" x="0" y="66">WASM linear memory · one block of bytes</text>
+        <g class="strip">
+          <rect class="reg r-static" x="0" y="90" width="140" height="70" rx="6"/>
+          <rect class="reg r-stack" x="144" y="90" width="156" height="70" rx="6"/>
+          <rect class="reg r-heap" x="304" y="90" width="1088" height="70" rx="6"/>
+          <text class="reg-t" x="16" y="132">static data</text>
+          <text class="reg-t" x="160" y="132">stack</text>
+          <text class="reg-t" x="320" y="132">heap</text>
+          <rect class="other" x="400" y="102" width="80" height="46" rx="3"/>
+          <rect class="other" x="496" y="102" width="116" height="46" rx="3"/>
+          <g class="rec"><rect x="646.0" y="98" width="41.3" height="54" rx="3" fill="#7D8F6E"/><rect x="685.3" y="98" width="41.3" height="54" rx="3" fill="#C69A4C"/><rect x="724.7" y="98" width="41.3" height="54" rx="3" fill="#B5654A"/><text class="rec-id" x="705.0" y="130.0">#0</text><rect class="rec-hi" x="638" y="94" width="134" height="62" rx="5"/></g><g class="rec"><rect x="776.0" y="98" width="41.3" height="54" rx="3" fill="#7D8F6E"/><rect x="815.3" y="98" width="41.3" height="54" rx="3" fill="#C69A4C"/><rect x="854.7" y="98" width="41.3" height="54" rx="3" fill="#B5654A"/><text class="rec-id" x="835.0" y="130.0">#1</text><rect class="rec-hi" x="768" y="94" width="134" height="62" rx="5"/></g><g class="rec"><rect x="906.0" y="98" width="41.3" height="54" rx="3" fill="#7D8F6E"/><rect x="945.3" y="98" width="41.3" height="54" rx="3" fill="#C69A4C"/><rect x="984.7" y="98" width="41.3" height="54" rx="3" fill="#B5654A"/><text class="rec-id" x="965.0" y="130.0">#2</text><rect class="rec-hi" x="898" y="94" width="134" height="62" rx="5"/></g>
+          <text class="more" x="1044" y="132">· · ·  1,000,000 records</text>
+        </g>
+        <text class="tick" x="0" y="182">0</text>
+        <text class="tick" x="1392" y="182" text-anchor="end">up to 4 GB</text>
+
+        <g class="fragment" data-fragment-index="0">
+          <line class="ptr" x1="640" y1="34" x2="640" y2="86" marker-end="url(#mem-head)"/>
+          <text class="ptr-code" x="654" y="22">ShapeInstance* p = instances.data();</text>
+          <text class="ptr-note" x="654" y="46">p is just a 32-bit offset into this block</text>
+        </g>
+
+        <g class="fragment" data-fragment-index="1">
+          <path class="js-br" d="M0 194 v10 H1392 v-10"/>
+          <text class="js-t" x="0" y="232">HEAPU8 · JavaScript’s view of the same bytes, no copy</text>
+        </g>
+
+        <g class="fragment" data-fragment-index="2">
+          <line class="up" x1="835.0" y1="210" x2="835.0" y2="324" marker-end="url(#mem-head)"/>
+          <text class="up-code" x="853.0" y="272">GLctx.bufferData(target, HEAPU8, usage, p, n × 48)</text>
+          <text class="up-note" x="853.0" y="296">copied into GPU memory once</text>
+          <text class="m-label" x="620" y="372" text-anchor="end">GPU buffer</text>
+          <rect class="reg r-gpu" x="632" y="330" width="596" height="70" rx="6"/>
+          <g class="rec"><rect x="646.0" y="338" width="41.3" height="54" rx="3" fill="#7D8F6E"/><rect x="685.3" y="338" width="41.3" height="54" rx="3" fill="#C69A4C"/><rect x="724.7" y="338" width="41.3" height="54" rx="3" fill="#B5654A"/><text class="rec-id" x="705.0" y="370.0">#0</text><rect class="rec-hi" x="638" y="334" width="134" height="62" rx="5"/></g><g class="rec"><rect x="776.0" y="338" width="41.3" height="54" rx="3" fill="#7D8F6E"/><rect x="815.3" y="338" width="41.3" height="54" rx="3" fill="#C69A4C"/><rect x="854.7" y="338" width="41.3" height="54" rx="3" fill="#B5654A"/><text class="rec-id" x="835.0" y="370.0">#1</text><rect class="rec-hi" x="768" y="334" width="134" height="62" rx="5"/></g><g class="rec"><rect x="906.0" y="338" width="41.3" height="54" rx="3" fill="#7D8F6E"/><rect x="945.3" y="338" width="41.3" height="54" rx="3" fill="#C69A4C"/><rect x="984.7" y="338" width="41.3" height="54" rx="3" fill="#B5654A"/><text class="rec-id" x="965.0" y="370.0">#2</text><rect class="rec-hi" x="898" y="334" width="134" height="62" rx="5"/></g>
+          <text class="more" x="1044" y="372">· · ·  48 MB</text>
+        </g>
+
+        <g class="fragment" data-fragment-index="3">
+          <text class="drag-t" x="632" y="440">drag shape #1 → bufferSubData: 48 bytes at offset 1 × 48</text>
+        </g>
+      </svg>
+      <p class="refs"><b>Read more</b><span><a href="https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Memory" target="_blank" rel="noopener">developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Memory</a></span></p>
+    </section>
+
+    <!-- 18. From bytes to shaders -->
+    <section class="s-mem s-bind" data-sync="step" data-step="-1" data-glide>
+      <div class="stack-head">
+        <div class="kicker"><span class="dot"></span>Reading the buffer</div>
+        <h2>From bytes to <em>shaders.</em></h2>
+      </div>
+      <svg class="feed-svg" viewBox="0 0 1392 496" width="1392" height="496" aria-label="The GPU buffer feeding the vertex shader, then the fragment shader">
+      <defs><marker id="feed-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="context-stroke" stroke-width="1.6"/></marker></defs>
+      <g class="gbuf">
+      <text class="m-label" x="508" y="82" text-anchor="end">GPU buffer</text>
+      <rect class="reg r-gpu" x="520" y="40" width="596" height="70" rx="6"/>
+      <g class="rec r0"><rect x="534.0" y="48" width="41.3" height="54" rx="3" fill="#7D8F6E"/><rect x="573.3" y="48" width="41.3" height="54" rx="3" fill="#C69A4C"/><rect x="612.7" y="48" width="41.3" height="54" rx="3" fill="#B5654A"/><text class="rec-id" x="593.0" y="80">#0</text><rect class="rec-hi" x="526.0" y="44" width="134" height="62" rx="5"/></g><g class="rec r1"><rect x="664.0" y="48" width="41.3" height="54" rx="3" fill="#7D8F6E"/><rect x="703.3" y="48" width="41.3" height="54" rx="3" fill="#C69A4C"/><rect x="742.7" y="48" width="41.3" height="54" rx="3" fill="#B5654A"/><text class="rec-id" x="723.0" y="80">#1</text><rect class="rec-hi" x="656.0" y="44" width="134" height="62" rx="5"/></g><g class="rec r2"><rect x="794.0" y="48" width="41.3" height="54" rx="3" fill="#7D8F6E"/><rect x="833.3" y="48" width="41.3" height="54" rx="3" fill="#C69A4C"/><rect x="872.7" y="48" width="41.3" height="54" rx="3" fill="#B5654A"/><text class="rec-id" x="853.0" y="80">#2</text><rect class="rec-hi" x="786.0" y="44" width="134" height="62" rx="5"/></g>
+      <text class="more" x="932" y="82">· · ·  48 MB</text>
+      </g>
+      <text class="stride" x="508" y="106" text-anchor="end">stride 48 B · per instance</text>
+      <g class="offs"><text class="off" x="664.0" y="30">+0</text><text class="off" x="704.0" y="30">+16</text><text class="off" x="743.3" y="30">+32</text><text class="off" x="784.0" y="30">+48</text></g>
+      <g class="vs"><rect class="card" x="0" y="140" width="612" height="346" rx="10"/><text class="c-title" x="24" y="170">Vertex shader</text><text class="c-note" x="588" y="170" text-anchor="end">runs 4× per record</text><text class="ln" x="24" y="202" xml:space="preserve"><tspan class="k">layout</tspan>(location = <tspan class="n">0</tspan>) <tspan class="k">in</tspan> <tspan class="t">vec4</tspan> a_bounds;</text><text class="ln" x="24" y="226" xml:space="preserve"><tspan class="k">layout</tspan>(location = <tspan class="n">1</tspan>) <tspan class="k">in</tspan> <tspan class="t">vec4</tspan> a_params;</text><text class="ln" x="24" y="250" xml:space="preserve"><tspan class="k">layout</tspan>(location = <tspan class="n">2</tspan>) <tspan class="k">in</tspan> <tspan class="t">vec4</tspan> a_color;</text><text class="ln body" x="24" y="286" xml:space="preserve"><tspan class="k">out</tspan> <tspan class="t">vec2</tspan> v_local;</text><text class="ln body" x="24" y="310" xml:space="preserve"><tspan class="k">flat</tspan> <tspan class="k">out</tspan> <tspan class="t">vec4</tspan> v_color;</text><text class="ln body" x="24" y="346" xml:space="preserve"><tspan class="k">void</tspan> <tspan class="f">main</tspan>() {</text><text class="ln body" x="24" y="370" xml:space="preserve">  <tspan class="t">vec2</tspan> corner = <tspan class="f">cornerOf</tspan>(<tspan class="t">gl_VertexID</tspan>);</text><text class="ln body" x="24" y="394" xml:space="preserve">  v_local     = corner * a_bounds.zw;</text><text class="ln body" x="24" y="418" xml:space="preserve">  <tspan class="t">gl_Position</tspan> = <tspan class="f">camera</tspan>(a_bounds.xy + <tspan class="f">rotate</tspan>(v_local));</text><text class="ln body" x="24" y="442" xml:space="preserve">  v_color     = a_color;</text><text class="ln body" x="24" y="466" xml:space="preserve">}</text></g>
+      <g class="w1"><path class="wire" stroke="#7D8F6E" d="M684.6 110 V184 Q684.6 196 672.6 196 H429.6"/><circle cx="429.6" cy="196" r="4.5" fill="#7D8F6E"/><path class="wire" stroke="#C69A4C" d="M723.9 110 V208 Q723.9 220 711.9 220 H429.6"/><circle cx="429.6" cy="220" r="4.5" fill="#C69A4C"/><path class="wire" stroke="#B5654A" d="M763.4 110 V232 Q763.4 244 751.4 244 H419.4"/><circle cx="419.4" cy="244" r="4.5" fill="#B5654A"/></g>
+      <g class="w2"><path class="wire" stroke="#7D8F6E" d="M814.6 110 V184 Q814.6 196 802.6 196 H429.6"/><circle cx="429.6" cy="196" r="4.5" fill="#7D8F6E"/><path class="wire" stroke="#C69A4C" d="M853.9 110 V208 Q853.9 220 841.9 220 H429.6"/><circle cx="429.6" cy="220" r="4.5" fill="#C69A4C"/><path class="wire" stroke="#B5654A" d="M893.4 110 V232 Q893.4 244 881.4 244 H419.4"/><circle cx="419.4" cy="244" r="4.5" fill="#B5654A"/></g>
+      <g class="rast"><line class="arr" x1="626" y1="379" x2="878" y2="379" marker-end="url(#feed-head)"/><text class="rast-t" x="752" y="365">rasterizer</text></g>
+      <g class="fs"><rect class="card" x="892" y="272" width="500" height="214" rx="10"/><text class="c-title" x="916" y="302">Fragment shader</text><text class="c-note" x="1368" y="302" text-anchor="end">runs once per pixel</text><text class="ln" x="916" y="334" xml:space="preserve"><tspan class="k">in</tspan> <tspan class="t">vec2</tspan> v_local;       <tspan class="c">// per pixel</tspan></text><text class="ln" x="916" y="358" xml:space="preserve"><tspan class="k">flat</tspan> <tspan class="k">in</tspan> <tspan class="t">vec4</tspan> v_color;  <tspan class="c">// per shape</tspan></text><text class="ln" x="916" y="382" xml:space="preserve"><tspan class="k">out</tspan> <tspan class="t">vec4</tspan> o_color;</text><text class="ln" x="916" y="418" xml:space="preserve"><tspan class="k">void</tspan> <tspan class="f">main</tspan>() {</text><text class="ln" x="916" y="442" xml:space="preserve">  o_color = …;</text><text class="ln" x="916" y="466" xml:space="preserve">}</text></g>
+      <text class="same" x="1392" y="190" text-anchor="end">Same shader, different data.</text>
+      </svg>
+      <span class="fragment step"></span>
+      <span class="fragment step"></span>
+      <span class="fragment step"></span>
+      <span class="fragment step"></span>
+    </section>
+
+    <!-- 19. Signed distance functions -->
+    <section class="s-verts s-dist" data-figure="dist">
+      <div class="verts-grid">
+        <div class="verts-text">
+          <div class="kicker"><span class="dot"></span>Shapes in the fragment shader · 1 of 3</div>
+          <h2>Signed Distance <em>Functions.</em></h2>
+          <ol class="beats">
+            <li class="fragment" data-fragment-index="0">
+              <span class="n">01</span>
+              <div><h3>Signed distance</h3><p>Negative inside, zero on the edge, positive outside.</p>
+                <code class="snip">float d = sdRoundedRect(v_local, halfSize, radius);</code></div>
+            </li>
+            <li class="fragment" data-fragment-index="1">
+              <span class="n">02</span>
+              <div><h3>Any shape</h3><p>Another function, another shape. Same quad.</p>
+                <code class="snip">float d = length(v_local) - radius;</code></div>
+            </li>
+            <li class="fragment" data-fragment-index="2">
+              <span class="n">03</span>
+              <div><h3>One shader</h3><p>Same quad, same 48 bytes, still one draw call.</p>
+                <code class="snip">d = circle ? sdCircle(…) : sdRoundedRect(…);</code></div>
+            </li>
+          </ol>
+        </div>
+        <canvas class="fig" id="dist" style="width:760px;height:640px"></canvas>
+      </div>
+      <p class="refs"><b>More shapes</b><span>Inigo Quilez: <a href="https://iquilezles.org/articles/distfunctions2d" target="_blank" rel="noopener">iquilezles.org/articles/distfunctions2d</a></span></p>
+    </section>
+
+    <!-- 20. Same circle, two ways -->
+    <section class="s-mem s-mesh" data-figure="mesh">
+      <div class="stack-head">
+        <div class="kicker"><span class="dot"></span>Shapes in the fragment shader · 2 of 3</div>
+        <h2>Same circle, <em>two ways.</em></h2>
+      </div>
+      <canvas class="fig" id="mesh" style="width:1392px;height:460px"></canvas>
+      <span class="fragment step" data-fragment-index="0"></span>
+      <p class="mesh-q fragment" data-fragment-index="1">× 1,000,000 <span class="arr">→</span> no vertex data, 48 bytes each · <em>one draw call</em></p>
+    </section>
+
+    <!-- 21. Crisp at any zoom -->
+    <section class="s-verts s-dist s-edge" data-figure="edge">
+      <div class="verts-grid">
+        <div class="verts-text">
+          <div class="kicker"><span class="dot"></span>Shapes in the fragment shader · 3 of 3</div>
+          <h2>Crisp at any <em>zoom.</em></h2>
+          <ol class="beats">
+            <li>
+              <span class="n">01</span>
+              <div><h3>Hard edge</h3><p>Each pixel is either in or out.</p>
+                <code class="snip">coverage = d &lt; 0.0 ? 1.0 : 0.0;</code></div>
+            </li>
+            <li class="fragment" data-fragment-index="0">
+              <span class="n">02</span>
+              <div><h3>Soft edge</h3><p>Fade over about one pixel, at any zoom.</p>
+                <code class="snip">coverage = clamp(0.5 - d / fwidth(d), 0.0, 1.0);</code></div>
+            </li>
+            <li class="fragment" data-fragment-index="1">
+              <span class="n">03</span>
+              <div><h3>The quad ends here</h3><p>No triangle, no fragment: the outer half of the fade is gone.</p>
+                <span class="fragment" data-fragment-index="2"><code class="snip">pad = 1.5 * u_worldPerPixel;</code></span></div>
+            </li>
+          </ol>
+        </div>
+        <canvas class="fig" id="edge" style="width:760px;height:640px"></canvas>
+      </div>
+      <p class="refs"><b>Read more</b><span><a href="https://blog.pkh.me/p/44-perfecting-anti-aliasing-on-signed-distance-functions.html" target="_blank" rel="noopener">blog.pkh.me/p/44-perfecting-anti-aliasing-on-signed-distance-functions.html</a></span></p>
+    </section>
+
+    <!-- 22. An event changes the data -->
+    <section class="s-skel sk-event" data-sync="step" data-step="-1">
+      <div class="kicker"><span class="dot"></span>The skeleton · 1 of 2</div>
+      <h2>An event changes the <em>data.</em></h2>
+      <div class="skel-grid">
+        <div class="code-card">
+          <pre><code class="language-cpp" data-trim data-noescape data-line-numbers="1-16|1-3|5-7|9-16">
+// once, at startup
+emscripten_set_mousedown_callback("#canvas", …, onMouseDown);
+emscripten_set_mousemove_callback(…, onMouseMove);
+
+// later, the browser calls back into C++
+bool onMouseDown(…) { grabbed = gEngine-&gt;hitTest(x, y); … }
+bool onMouseMove(…) { gEngine-&gt;moveShape(*grabbed, dx, dy); … }
+
+void Engine::moveShape(uint32_t i, float dx, float dy) {
+  ShapeInstance&amp; shape = mInstances[i];
+  shape.centerX += dx * worldPerPixel;
+  shape.centerY += dy * worldPerPixel;
+  mDevice-&gt;writeBuffer(mInstanceBuffer,
+                       i * sizeof(ShapeInstance), bytesOf(shape));
+  mDirty = true;
+}
+          </code></pre>
+        </div>
+        <figure class="skel" aria-label="Skeleton of the renderer: browser, callbacks, engine, device, WebGL2">
+          <div class="sk sk-js" data-b="browser"><b>Browser</b><span><i>event loop</i></span></div>
+          <div class="sk-cpp"><span class="sk-zone">C++ · WASM</span>
+            <div class="sk" data-b="calls"><b>Callbacks</b><span><i class="c-mouse">onMouse…</i><i class="c-loop">mainLoop</i></span></div>
+            <div class="sk" data-b="engine"><b>Engine</b><span><i class="c-inst">mInstances</i><i class="c-cam">mCamera</i><i class="c-dirty">mDirty</i></span></div>
+            <div class="sk" data-b="device"><b>Device</b><span><i class="c-write">writeBuffer</i><i class="c-pass">render pass</i></span></div>
+          </div>
+          <div class="sk sk-gl" data-b="gl"><b>WebGL2</b><span><i class="c-write">bufferSubData</i><i class="c-pass">drawArrays…</i></span></div>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 23. A frame draws it -->
+    <section class="s-skel sk-draw" data-sync="step" data-step="-1">
+      <div class="kicker"><span class="dot"></span>The skeleton · 2 of 2</div>
+      <h2>A frame <em>draws</em> it.</h2>
+      <div class="skel-grid">
+        <div class="code-card">
+          <pre><code class="language-cpp" data-trim data-noescape data-line-numbers="1-19|1-4|6-7|9-19">
+emscripten_set_main_loop_arg(mainLoop, gEngine.get(), 0, false);
+
+void Engine::frame() {
+  if (!mDirty) return;
+
+  const CameraUBO camera = mCamera.ubo();
+  mDevice-&gt;writeBuffer(mCameraBuffer, 0, bytesOf(camera));
+
+  auto encoder = mDevice-&gt;beginFrame();
+  {
+    auto pass = encoder.beginRenderPass({ … });
+    pass.setPipeline(mPipeline);        // shaders + 48-byte layout
+    pass.setUniformBuffer(0, mCameraBuffer);
+    pass.setVertexBuffer(0, mInstanceBuffer);
+    pass.draw(4, mInstanceCount);
+  }                                     // ~RenderPass ends the pass
+  mDevice-&gt;endFrame();
+  mDirty = false;
+}
+          </code></pre>
+        </div>
+        <figure class="skel" aria-label="Skeleton of the renderer: browser, callbacks, engine, device, WebGL2">
+          <div class="sk sk-js" data-b="browser"><b>Browser</b><span><i>event loop</i></span></div>
+          <div class="sk-cpp"><span class="sk-zone">C++ · WASM</span>
+            <div class="sk" data-b="calls"><b>Callbacks</b><span><i class="c-mouse">onMouse…</i><i class="c-loop">mainLoop</i></span></div>
+            <div class="sk" data-b="engine"><b>Engine</b><span><i class="c-inst">mInstances</i><i class="c-cam">mCamera</i><i class="c-dirty">mDirty</i></span></div>
+            <div class="sk" data-b="device"><b>Device</b><span><i class="c-write">writeBuffer</i><i class="c-pass">render pass</i></span></div>
+          </div>
+          <div class="sk sk-gl" data-b="gl"><b>WebGL2</b><span><i class="c-write">bufferSubData</i><i class="c-pass">drawArrays…</i></span></div>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 24. What changes per frame? -->
+    <section class="s-mem s-frame" data-sync="step" data-step="-1">
+      <div class="stack-head">
+        <div class="kicker"><span class="dot"></span>After the first upload</div>
+        <h2>What changes per <em>frame?</em></h2>
+      </div>
+      <svg class="frame-svg" viewBox="0 0 1392 536" width="1392" height="536" aria-label="What gets written to the GPU per frame: load, drag, pan or zoom, idle">
+      <text class="m-label" x="0" y="22">GPU buffer · shapes</text>
+      <g class="gbuf"><rect class="reg r-gpu" x="0" y="34" width="596" height="70" rx="6"/><g class="rec r0"><rect x="14.0" y="42" width="41.3" height="54" rx="3" fill="#7D8F6E"/><rect x="53.3" y="42" width="41.3" height="54" rx="3" fill="#C69A4C"/><rect x="92.7" y="42" width="41.3" height="54" rx="3" fill="#B5654A"/><text class="rec-id" x="73.0" y="74">#0</text><rect class="rec-hi" x="6.0" y="38" width="134" height="62" rx="5"/></g><g class="rec r1"><rect x="144.0" y="42" width="41.3" height="54" rx="3" fill="#7D8F6E"/><rect x="183.3" y="42" width="41.3" height="54" rx="3" fill="#C69A4C"/><rect x="222.7" y="42" width="41.3" height="54" rx="3" fill="#B5654A"/><text class="rec-id" x="203.0" y="74">#1</text><rect class="rec-hi" x="136.0" y="38" width="134" height="62" rx="5"/></g><g class="rec r2"><rect x="274.0" y="42" width="41.3" height="54" rx="3" fill="#7D8F6E"/><rect x="313.3" y="42" width="41.3" height="54" rx="3" fill="#C69A4C"/><rect x="352.7" y="42" width="41.3" height="54" rx="3" fill="#B5654A"/><text class="rec-id" x="333.0" y="74">#2</text><rect class="rec-hi" x="266.0" y="38" width="134" height="62" rx="5"/></g><text class="more" x="412" y="76">· · ·  48 MB</text><rect class="all-hi" x="-5" y="29" width="606" height="80" rx="9"/></g>
+      <text class="m-label" x="700" y="22">Uniform buffer · camera</text>
+      <g class="cam"><rect class="reg r-cam" x="700" y="34" width="150" height="70" rx="6"/><text class="cam-t" x="775" y="77">32 B</text><rect class="cam-hi" x="695" y="29" width="160" height="80" rx="9"/></g>
+      <g class="thead"><text class="th" x="0" y="170">Action</text><text class="th" x="560" y="170">Written to the GPU</text><text class="th" x="1392" y="170" text-anchor="end">Draw calls</text><line class="rule" x1="0" y1="184" x2="1392" y2="184"/></g>
+      <g class="row row0"><text class="rn" x="0" y="232">Load</text><text class="rv" x="560" y="232">48 MB <tspan class="dim">+</tspan> 32 B</text><text class="rd" x="1392" y="232" text-anchor="end">1</text><line class="rule" x1="0" y1="270" x2="1392" y2="270"/></g>
+      <g class="row row1"><text class="rn" x="0" y="302">Drag a shape</text><text class="rs" x="0" y="326">hit-test once on press, in C++</text><text class="rv" x="560" y="302">48 B per move <tspan class="dim">+</tspan> 32 B</text><text class="rd" x="1392" y="302" text-anchor="end">1</text><line class="rule" x1="0" y1="340" x2="1392" y2="340"/></g>
+      <g class="row row2"><text class="rn" x="0" y="372">Pan or zoom</text><text class="rv" x="560" y="372">32 B</text><text class="rd" x="1392" y="372" text-anchor="end">1</text><line class="rule" x1="0" y1="410" x2="1392" y2="410"/></g>
+      <g class="row row3"><text class="rn" x="0" y="442">Idle</text><text class="rs" x="0" y="466">nothing changed: frame() returns early</text><text class="rv" x="560" y="442">0 B</text><text class="rd" x="1392" y="442" text-anchor="end">0</text><line class="rule" x1="0" y1="480" x2="1392" y2="480"/></g>
+      <text class="last" x="0" y="540">The fastest frame is the one you never render.</text>
+      </svg>
+      <span class="fragment step"></span>
+      <span class="fragment step"></span>
+      <span class="fragment step"></span>
+      <span class="fragment step"></span>
+    </section>
+
+    <!-- 25. Architecture -->
+    <section class="s-arch">
+      <div class="stack-head">
+        <div class="kicker"><span class="dot"></span>How the project is split</div>
+        <h2>The browser stays at the <em>edges.</em></h2>
+      </div>
+      <svg class="ar-svg" viewBox="0 0 1392 510" width="1392" height="510" aria-label="Architecture: browser and app on top; plain C++ core (engine, camera, shapes) and RHI (device, render pass, IBackend) in the middle; GL backend, WebGL2 and GPU at the bottom">
+        <defs><marker id="ar-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#57514A" stroke-width="1.6"/></marker></defs>
+        <g class="ar-box is-js"><rect x="0" y="0" width="440" height="78" rx="8"/><text class="ar-n" x="20" y="34">Browser</text><text class="ar-c" x="20" y="60">events · requestAnimationFrame</text></g>
+        <line class="ar-arr" x1="446" y1="39" x2="494" y2="39" marker-end="url(#ar-head)"/>
+        <g class="ar-box is-app"><rect x="500" y="0" width="440" height="78" rx="8"/><text class="ar-n" x="520" y="34">App</text><text class="ar-c" x="520" y="60">main loop · mouse callbacks</text></g>
+        <line class="ar-arr" x1="720" y1="84" x2="720" y2="120" marker-end="url(#ar-head)"/>
+        <rect class="ar-cpp" x="0" y="126" width="940" height="258" rx="12"/><text class="ar-z" x="20" y="152">Plain C++</text>
+        <text class="ar-l" x="20" y="208">Core</text>
+        <g class="ar-box is-cpp"><rect x="220" y="168" width="220" height="78" rx="8"/><text class="ar-n" x="240" y="202">Engine</text><text class="ar-c" x="240" y="228">frame()</text></g>
+        <g class="ar-box is-cpp"><rect x="460" y="168" width="220" height="78" rx="8"/><text class="ar-n" x="480" y="202">Camera</text><text class="ar-c" x="480" y="228">pan · zoom</text></g>
+        <g class="ar-box is-cpp"><rect x="700" y="168" width="220" height="78" rx="8"/><text class="ar-n" x="720" y="202">Shapes</text><text class="ar-c" x="720" y="228">48 bytes each</text></g>
+        <line class="ar-arr" x1="330" y1="252" x2="330" y2="282" marker-end="url(#ar-head)"/>
+        <text class="ar-l" x="20" y="322">RHI</text><text class="ar-s" x="20" y="346">rendering hardware</text><text class="ar-s" x="20" y="364">interface</text>
+        <g class="ar-box is-cpp"><rect x="220" y="288" width="220" height="78" rx="8"/><text class="ar-n" x="240" y="322">Device</text><text class="ar-c" x="240" y="348">buffers · pipelines</text></g>
+        <g class="ar-box is-cpp"><rect x="460" y="288" width="220" height="78" rx="8"/><text class="ar-n" x="480" y="322">Render pass</text><text class="ar-c" x="480" y="348">draw()</text></g>
+        <g class="ar-box is-cpp is-if"><rect x="700" y="288" width="220" height="78" rx="8"/><text class="ar-n" x="720" y="322">IBackend</text><text class="ar-c" x="720" y="348">virtual interface</text></g>
+        <line class="ar-arr" x1="810" y1="372" x2="810" y2="420" marker-end="url(#ar-head)"/>
+        <g class="ar-box is-gl"><rect x="640" y="426" width="300" height="78" rx="8"/><text class="ar-n" x="660" y="460">GL backend</text><text class="ar-c" x="660" y="486">glDrawArraysInstanced</text></g>
+        <line class="ar-arr" x1="634" y1="465" x2="586" y2="465" marker-end="url(#ar-head)"/>
+        <g class="ar-box is-gl"><rect x="300" y="426" width="280" height="78" rx="8"/><text class="ar-n" x="320" y="460">WebGL2</text><text class="ar-c" x="320" y="486">the browser again</text></g>
+        <line class="ar-arr" x1="294" y1="465" x2="246" y2="465" marker-end="url(#ar-head)"/>
+        <g class="ar-box is-gpu"><rect x="0" y="426" width="240" height="78" rx="8"/><text class="ar-n" x="20" y="460">GPU</text><text class="ar-c" x="20" y="486">shaders</text></g>
+        <g class="fragment" data-fragment-index="0"><line class="ar-m" x1="968" y1="0" x2="968" y2="78"/><text class="ar-a" x="990" y="33">Knows browser events</text><text class="ar-ac" x="990" y="60">emscripten/html5.h</text><line class="ar-m" x1="968" y1="426" x2="968" y2="504"/><text class="ar-a" x="990" y="459">The only part that knows WebGL</text><text class="ar-ac" x="990" y="486">GLES3/gl3.h</text></g>
+        <g class="fragment" data-fragment-index="1"><line class="ar-m" x1="968" y1="126" x2="968" y2="384"/><text class="ar-a" x="990" y="232">Also builds natively</text><text class="ar-ac" x="990" y="262">unit tests with ASan + UBSan,</text><text class="ar-ac" x="990" y="286">no browser needed</text></g>
+      </svg>
+    </section>
+
+    <!-- 26. Closing -->
+    <section class="s-feed s-close">
+      <div class="feed-grid">
+        <div class="feed-text">
+          <div class="kicker"><span class="dot"></span>Back to the question</div>
+          <h2>So, why <em>bother?</em></h2>
+          <dl class="answers">
+            <div class="fragment"><dt>You just want a 3D world</dt><dd>Three.js</dd></div>
+            <div class="fragment"><dt>CPU performance matters</dt><dd>C++ and WASM</dd></div>
+          </dl>
+          <p class="thanks fragment">Thank you. Questions?</p>
+        </div>
+        <figure class="clip">
+          <div class="clip-frame"><img src="media/closing-shapes.png" alt="Rectangles, rounded rectangles and circles drawn by the renderer from the demo"></div>
+        </figure>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="folio">
+    <span>Building a C++ WASM GPU renderer &nbsp;·&nbsp; MUC++</span>
+    <span class="num" id="folio-num">01 / 26</span>
+  </div>
+</div>
+
+<script src="vendor/reveal/reveal.js"></script>
+<script src="vendor/reveal/highlight.js"></script>
+<script src="js/figures.js"></script>
+<script>
+  Reveal.initialize({
+    width: 1600,
+    height: 900,
+    margin: 0.04,
+    center: false,
+    hash: true,
+    controls: false,
+    progress: true,
+    slideNumber: false,
+    transition: 'fade',
+    transitionSpeed: 'default',
+    backgroundTransition: 'none',
+    plugins: [RevealHighlight],
+    keyboard: {
+      // H toggles the stats panel on the demo slide
+      72: () => {
+        const demo = document.querySelector('.backgrounds iframe[src]');
+        if (Reveal.getCurrentSlide()?.classList.contains('s-demo') && demo?.contentWindow?.toggleHud) {
+          demo.contentWindow.toggleHud();
+        } else {
+          Reveal.left();
+        }
+      },
+    },
+  }).then(() => Figures.init(Reveal));
+</script>
+</body>
+</html>
