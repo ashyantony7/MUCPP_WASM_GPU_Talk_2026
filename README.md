@@ -2,7 +2,9 @@
 
 Slides from my talk at MUC++ on 22 December 2026, made with [reveal.js](https://revealjs.com).
 
-![Title slide](media/preview.png)
+**[Open the slides in your browser](https://ashyantony7.github.io/MUCPP_WASM_GPU_Talk_2026/)**
+
+[![Title slide](media/preview.png)](https://ashyantony7.github.io/MUCPP_WASM_GPU_Talk_2026/)
 
 ## Run it
 
